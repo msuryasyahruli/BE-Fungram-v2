@@ -69,3 +69,40 @@ async fn health_returns_ok_and_json() {
     let json: serde_json::Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(json, serde_json::json!({ "status": "ok" }));
 }
+
+#[tokio::test]
+async fn unknown_route_returns_json_not_found() {
+    let db = PgPoolOptions::new()
+        .connect_lazy("postgres://localhost/test")
+        .expect("lazy pg pool");
+    let redis = redis::Client::open("redis://127.0.0.1/").expect("redis client");
+    let s3 = test_s3_client();
+    let config = Arc::new(test_config());
+
+    let state = AppState {
+        db,
+        redis,
+        s3,
+        config,
+    };
+
+    let app = build_router(state);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/does-not-exist")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    let body_bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let json: serde_json::Value = serde_json::from_slice(&body_bytes).unwrap();
+    assert_eq!(json["error"]["code"], "NOT_FOUND");
+    assert!(json["error"]["message"].is_string());
+    assert_eq!(json["error"]["details"], serde_json::json!({}));
+}
