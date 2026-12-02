@@ -8,6 +8,7 @@ pub mod config;
 pub mod error;
 pub mod routes;
 pub mod state;
+pub mod users;
 
 pub fn build_router(state: AppState) -> Router {
     Router::new()
