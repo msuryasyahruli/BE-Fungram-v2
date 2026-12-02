@@ -1,0 +1,119 @@
+use axum::{
+    extract::{Path, Query, State},
+    http::StatusCode,
+    routing::{delete, get, post},
+    Json, Router,
+};
+use uuid::Uuid;
+
+use crate::{
+    auth::jwt::AuthUser,
+    error::AppError,
+    interactions::{repo, validate_comment_body, CommentResponse, CreateCommentRequest},
+    notifications,
+    state::AppState,
+    users::{clamp_limit, decode_cursor, CursorPage, PaginationQuery},
+};
+
+pub fn post_interactions_router() -> Router<AppState> {
+    Router::new()
+        .route("/{id}/like", post(like_post_handler).delete(unlike_post_handler))
+        .route(
+            "/{id}/comments",
+            get(list_comments_handler).post(create_comment_handler),
+        )
+}
+
+pub fn comments_router() -> Router<AppState> {
+    Router::new().route("/{id}", delete(delete_comment_handler))
+}
+
+async fn like_post_handler(
+    auth: AuthUser,
+    State(state): State<AppState>,
+    Path(post_id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    let post_owner_id = repo::get_active_post_owner(&state.db, post_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+
+    let newly_liked = repo::like_post(&state.db, auth.user_id, post_id).await?;
+    if newly_liked {
+        notifications::repo::create_and_publish(
+            &state,
+            post_owner_id,
+            auth.user_id,
+            "like",
+            Some(post_id),
+        )
+        .await?;
+    }
+
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn unlike_post_handler(
+    auth: AuthUser,
+    State(state): State<AppState>,
+    Path(post_id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    repo::unlike_post(&state.db, auth.user_id, post_id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_comments_handler(
+    State(state): State<AppState>,
+    Path(post_id): Path<Uuid>,
+    Query(params): Query<PaginationQuery>,
+) -> Result<Json<CursorPage<CommentResponse>>, AppError> {
+    let cursor = params
+        .cursor
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .map(decode_cursor)
+        .transpose()?;
+    let limit = clamp_limit(params.limit);
+
+    let exists = repo::get_active_post_owner(&state.db, post_id).await?;
+    if exists.is_none() {
+        return Err(AppError::NotFound);
+    }
+
+    let page = repo::list_comments(&state.db, post_id, cursor, limit).await?;
+    Ok(Json(page))
+}
+
+async fn create_comment_handler(
+    auth: AuthUser,
+    State(state): State<AppState>,
+    Path(post_id): Path<Uuid>,
+    Json(payload): Json<CreateCommentRequest>,
+) -> Result<(StatusCode, Json<CommentResponse>), AppError> {
+    let body = validate_comment_body(&payload.body)?;
+
+    let post_owner_id = repo::get_active_post_owner(&state.db, post_id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+
+    let comment = repo::create_comment(&state.db, post_id, auth.user_id, &body).await?;
+
+    notifications::repo::create_and_publish(
+        &state,
+        post_owner_id,
+        auth.user_id,
+        "comment",
+        Some(post_id),
+    )
+    .await?;
+
+    Ok((StatusCode::CREATED, Json(comment)))
+}
+
+async fn delete_comment_handler(
+    auth: AuthUser,
+    State(state): State<AppState>,
+    Path(comment_id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    repo::soft_delete_comment(&state.db, comment_id, auth.user_id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
