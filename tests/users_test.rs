@@ -12,7 +12,12 @@ use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 use uuid::Uuid;
 
-use fungram_api::{auth::jwt::issue_access_token, state::AppState};
+use fungram_api::{
+    auth::jwt::issue_access_token,
+    error::AppError,
+    state::AppState,
+    users::{decode_cursor, encode_cursor, escape_like_pattern},
+};
 
 fn offline_state() -> AppState {
     let config = Arc::new(common::test_config("postgres://localhost/test".to_string()));
@@ -33,6 +38,44 @@ fn offline_state() -> AppState {
 async fn response_json(response: axum::response::Response) -> Value {
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     serde_json::from_slice(&bytes).unwrap()
+}
+
+#[test]
+fn escape_like_pattern_escapes_wildcards_and_backslash() {
+    assert_eq!(escape_like_pattern("alice"), "alice");
+    assert_eq!(escape_like_pattern("%"), r"\%");
+    assert_eq!(escape_like_pattern("_"), r"\_");
+    assert_eq!(escape_like_pattern(r"\"), r"\\");
+    assert_eq!(escape_like_pattern(r"a%b_c\d"), r"a\%b\_c\\d");
+}
+
+#[test]
+fn cursor_encode_decode_roundtrip_is_url_safe() {
+    let ts = chrono::DateTime::parse_from_rfc3339("2026-12-02T15:45:30.123456Z")
+        .unwrap()
+        .with_timezone(&chrono::Utc);
+    let id = Uuid::new_v4();
+
+    let encoded = encode_cursor(ts, id);
+    assert!(
+        !encoded.contains('+'),
+        "encoded cursor must not contain '+': {encoded}"
+    );
+    let (ts_part, id_part) = encoded.split_once('|').expect("cursor delimiter");
+    assert!(
+        ts_part.ends_with('Z'),
+        "cursor timestamp must end with 'Z': {ts_part}"
+    );
+    assert_eq!(id_part, id.to_string());
+
+    let (decoded_ts, decoded_id) = decode_cursor(&encoded).expect("cursor decode");
+    assert_eq!(decoded_ts, ts);
+    assert_eq!(decoded_id, id);
+
+    assert!(matches!(
+        decode_cursor("invalid-cursor"),
+        Err(AppError::Validation(_))
+    ));
 }
 
 #[tokio::test]

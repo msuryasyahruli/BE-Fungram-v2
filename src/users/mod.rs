@@ -68,8 +68,26 @@ pub fn clamp_limit(limit: Option<i64>) -> i64 {
     limit.unwrap_or(DEFAULT_PAGE_LIMIT).clamp(1, MAX_PAGE_LIMIT)
 }
 
+pub fn escape_like_pattern(input: &str) -> String {
+    let mut escaped = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '\\' | '%' | '_' => {
+                escaped.push('\\');
+                escaped.push(ch);
+            }
+            _ => escaped.push(ch),
+        }
+    }
+    escaped
+}
+
 pub fn encode_cursor(created_at: DateTime<Utc>, id: Uuid) -> String {
-    format!("{}|{}", created_at.to_rfc3339(), id)
+    format!(
+        "{}|{}",
+        created_at.to_rfc3339_opts(chrono::SecondsFormat::Micros, true),
+        id
+    )
 }
 
 pub fn decode_cursor(cursor: &str) -> Result<(DateTime<Utc>, Uuid), AppError> {

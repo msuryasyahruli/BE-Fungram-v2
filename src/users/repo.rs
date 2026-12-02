@@ -4,7 +4,10 @@ use uuid::Uuid;
 
 use crate::{
     error::AppError,
-    users::{encode_cursor, CursorPage, UpdateProfileRequest, UserProfile, UserSummary},
+    users::{
+        encode_cursor, escape_like_pattern, CursorPage, UpdateProfileRequest, UserProfile,
+        UserSummary,
+    },
 };
 
 #[derive(Debug, sqlx::FromRow)]
@@ -128,7 +131,7 @@ pub async fn search_users(
         });
     }
 
-    let pattern = format!("%{trimmed}%");
+    let pattern = format!("%{}%", escape_like_pattern(trimmed));
     let fetch_limit = limit + 1;
 
     let mut rows = match cursor {
@@ -137,7 +140,7 @@ pub async fn search_users(
                 r#"
                 SELECT id, username, display_name, bio, avatar_url, created_at
                 FROM users
-                WHERE (username ILIKE $1 OR display_name ILIKE $1)
+                WHERE (username ILIKE $1 ESCAPE '\' OR display_name ILIKE $1 ESCAPE '\')
                   AND (created_at < $2 OR (created_at = $2 AND id < $3))
                 ORDER BY created_at DESC, id DESC
                 LIMIT $4
@@ -155,7 +158,7 @@ pub async fn search_users(
                 r#"
                 SELECT id, username, display_name, bio, avatar_url, created_at
                 FROM users
-                WHERE username ILIKE $1 OR display_name ILIKE $1
+                WHERE username ILIKE $1 ESCAPE '\' OR display_name ILIKE $1 ESCAPE '\'
                 ORDER BY created_at DESC, id DESC
                 LIMIT $2
                 "#,
