@@ -6,6 +6,8 @@ use crate::{error::AppError, state::AppState};
 pub mod auth;
 pub mod config;
 pub mod error;
+pub mod media;
+pub mod posts;
 pub mod routes;
 pub mod state;
 pub mod users;
