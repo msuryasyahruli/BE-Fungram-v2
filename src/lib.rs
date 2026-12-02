@@ -3,6 +3,7 @@ use tower_http::trace::TraceLayer;
 
 use crate::{error::AppError, state::AppState};
 
+pub mod auth;
 pub mod config;
 pub mod error;
 pub mod routes;
