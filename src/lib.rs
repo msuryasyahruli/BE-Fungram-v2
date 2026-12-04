@@ -9,6 +9,7 @@ pub mod dm;
 pub mod error;
 pub mod interactions;
 pub mod media;
+pub mod middleware;
 pub mod notifications;
 pub mod posts;
 pub mod routes;
@@ -19,7 +20,7 @@ pub mod ws;
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(routes::health::health_handler))
-        .nest("/api/v1", routes::api_v1_router())
+        .nest("/api/v1", routes::api_v1_router(state.clone()))
         .fallback(|| async { AppError::NotFound })
         .layer(TraceLayer::new_for_http())
         .with_state(state)

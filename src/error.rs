@@ -1,5 +1,5 @@
 use axum::{
-    http::StatusCode,
+    http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
@@ -18,6 +18,8 @@ pub enum AppError {
     Conflict,
     #[error("validation failed")]
     Validation(Value),
+    #[error("rate limit exceeded")]
+    RateLimited { retry_after_secs: u64 },
     #[error(transparent)]
     Internal(#[from] anyhow::Error),
 }
@@ -36,6 +38,7 @@ struct ErrorBody<'a> {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
+        let mut retry_after: Option<u64> = None;
         let (status, code, message, details) = match self {
             AppError::Unauthorized => (
                 StatusCode::UNAUTHORIZED,
@@ -67,6 +70,15 @@ impl IntoResponse for AppError {
                 "Validation failed",
                 details,
             ),
+            AppError::RateLimited { retry_after_secs } => {
+                retry_after = Some(retry_after_secs);
+                (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "RATE_LIMITED",
+                    "Too many requests, please try again later",
+                    json!({ "retry_after_secs": retry_after_secs }),
+                )
+            }
             AppError::Internal(err) => {
                 tracing::error!(error = ?err, "internal server error");
                 (
@@ -86,7 +98,13 @@ impl IntoResponse for AppError {
             },
         };
 
-        (status, Json(body)).into_response()
+        let mut response = (status, Json(body)).into_response();
+        if let Some(secs) = retry_after {
+            if let Ok(val) = HeaderValue::from_str(&secs.to_string()) {
+                response.headers_mut().insert(header::RETRY_AFTER, val);
+            }
+        }
+        response
     }
 }
 

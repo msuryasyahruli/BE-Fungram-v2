@@ -36,6 +36,8 @@ pub fn test_config(database_url: String) -> Config {
         s3_region: "us-east-1".to_string(),
         s3_access_key: "minioadmin".to_string(),
         s3_secret_key: "minioadmin".to_string(),
+        rate_limit_max_requests: 60,
+        rate_limit_window_secs: 60,
     }
 }
 
@@ -76,12 +78,7 @@ pub async fn spawn_test_app_with_url(database_url: String) -> TestApp {
         .expect("failed to create test Redis client");
     let s3 = test_s3_client(&config);
 
-    let state = AppState {
-        db,
-        redis,
-        s3,
-        config,
-    };
+    let state = AppState::new(db, redis, s3, config);
 
     let router = build_router(state.clone());
 

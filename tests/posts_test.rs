@@ -22,12 +22,7 @@ fn offline_state() -> AppState {
     let redis = redis::Client::open(config.redis_url.as_str()).expect("redis client");
     let s3 = common::test_s3_client(&config);
 
-    AppState {
-        db,
-        redis,
-        s3,
-        config,
-    }
+    AppState::new(db, redis, s3, config)
 }
 
 async fn response_json(response: axum::response::Response) -> Value {

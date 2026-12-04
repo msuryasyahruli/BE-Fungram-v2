@@ -24,6 +24,8 @@ fn test_config() -> Config {
         s3_region: "us-east-1".to_string(),
         s3_access_key: "minioadmin".to_string(),
         s3_secret_key: "minioadmin".to_string(),
+        rate_limit_max_requests: 60,
+        rate_limit_window_secs: 60,
     }
 }
 
@@ -44,12 +46,7 @@ async fn health_returns_ok_and_json() {
     let s3 = test_s3_client();
     let config = Arc::new(test_config());
 
-    let state = AppState {
-        db,
-        redis,
-        s3,
-        config,
-    };
+    let state = AppState::new(db, redis, s3, config);
 
     let app = build_router(state);
 
@@ -79,12 +76,7 @@ async fn unknown_route_returns_json_not_found() {
     let s3 = test_s3_client();
     let config = Arc::new(test_config());
 
-    let state = AppState {
-        db,
-        redis,
-        s3,
-        config,
-    };
+    let state = AppState::new(db, redis, s3, config);
 
     let app = build_router(state);
 

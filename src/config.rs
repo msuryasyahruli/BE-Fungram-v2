@@ -16,6 +16,8 @@ pub struct Config {
     pub s3_region: String,
     pub s3_access_key: String,
     pub s3_secret_key: String,
+    pub rate_limit_max_requests: u64,
+    pub rate_limit_window_secs: u64,
 }
 
 impl Config {
@@ -46,6 +48,16 @@ impl Config {
         let s3_access_key = env::var("S3_ACCESS_KEY").context("S3_ACCESS_KEY is required")?;
         let s3_secret_key = env::var("S3_SECRET_KEY").context("S3_SECRET_KEY is required")?;
 
+        let rate_limit_max_requests = env::var("RATE_LIMIT_MAX_REQUESTS")
+            .unwrap_or_else(|_| "60".to_string())
+            .parse::<u64>()
+            .context("RATE_LIMIT_MAX_REQUESTS must be a valid u64")?;
+
+        let rate_limit_window_secs = env::var("RATE_LIMIT_WINDOW_SECS")
+            .unwrap_or_else(|_| "60".to_string())
+            .parse::<u64>()
+            .context("RATE_LIMIT_WINDOW_SECS must be a valid u64")?;
+
         Ok(Self {
             host,
             port,
@@ -59,6 +71,8 @@ impl Config {
             s3_region,
             s3_access_key,
             s3_secret_key,
+            rate_limit_max_requests,
+            rate_limit_window_secs,
         })
     }
 }

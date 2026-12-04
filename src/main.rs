@@ -41,18 +41,17 @@ async fn main() -> Result<()> {
         .build();
     let s3 = aws_sdk_s3::Client::from_conf(s3_config);
 
-    let state = AppState {
-        db,
-        redis,
-        s3,
-        config: Arc::clone(&config),
-    };
+    let state = AppState::new(db, redis, s3, Arc::clone(&config));
 
     let app = build_router(state);
     let addr = format!("{}:{}", config.host, config.port);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!(address = %addr, "listening");
 
-    axum::serve(listener, app).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }
