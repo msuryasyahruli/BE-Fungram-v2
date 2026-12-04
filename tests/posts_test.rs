@@ -40,7 +40,7 @@ async fn presign_rejects_invalid_mime_and_oversized_file() {
     // Invalid MIME type -> 422 VALIDATION_ERROR
     let bad_mime_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/media/presign")
+        .uri("/api/v2/media/presign")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
@@ -59,7 +59,7 @@ async fn presign_rejects_invalid_mime_and_oversized_file() {
     // Oversized file (> 50 MB) -> 422 VALIDATION_ERROR
     let oversized_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/media/presign")
+        .uri("/api/v2/media/presign")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
@@ -78,7 +78,7 @@ async fn presign_rejects_invalid_mime_and_oversized_file() {
     // Zero size -> 422 VALIDATION_ERROR
     let zero_size_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/media/presign")
+        .uri("/api/v2/media/presign")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
@@ -97,7 +97,7 @@ async fn presign_rejects_invalid_mime_and_oversized_file() {
     // Valid image/jpeg + 1024 -> 200 with upload_url, media_url, key, expires_in_secs == 900
     let valid_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/media/presign")
+        .uri("/api/v2/media/presign")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
@@ -126,7 +126,7 @@ async fn create_post_rejects_empty_media() {
 
     let req = Request::builder()
         .method("POST")
-        .uri("/api/v1/posts")
+        .uri("/api/v2/posts")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
@@ -154,7 +154,7 @@ async fn create_post_rejects_empty_media() {
         .collect();
     let req = Request::builder()
         .method("POST")
-        .uri("/api/v1/posts")
+        .uri("/api/v2/posts")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
@@ -178,7 +178,7 @@ async fn feed_home_requires_auth() {
 
     let req = Request::builder()
         .method("GET")
-        .uri("/api/v1/feed/home")
+        .uri("/api/v2/feed/home")
         .body(Body::empty())
         .unwrap();
 
@@ -195,7 +195,7 @@ async fn invalid_uuid_path_and_query_return_json_error_envelope() {
     // Invalid UUID path -> JSON envelope, not plain text
     let path_req = Request::builder()
         .method("GET")
-        .uri("/api/v1/posts/not-a-uuid")
+        .uri("/api/v2/posts/not-a-uuid")
         .body(Body::empty())
         .unwrap();
     let path_resp = app.clone().oneshot(path_req).await.unwrap();
@@ -208,7 +208,7 @@ async fn invalid_uuid_path_and_query_return_json_error_envelope() {
     // Invalid query parameter -> JSON envelope
     let query_req = Request::builder()
         .method("GET")
-        .uri("/api/v1/feed/explore?limit=notanint")
+        .uri("/api/v2/feed/explore?limit=notanint")
         .body(Body::empty())
         .unwrap();
     let query_resp = app.oneshot(query_req).await.unwrap();
@@ -229,7 +229,7 @@ async fn create_post_rejects_unsafe_or_invalid_media_urls() {
     for bad_url in ["javascript:alert(1)", "not-a-url"] {
         let req = Request::builder()
             .method("POST")
-            .uri("/api/v1/posts")
+            .uri("/api/v2/posts")
             .header(header::AUTHORIZATION, format!("Bearer {token}"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(
@@ -273,7 +273,7 @@ async fn create_feed_and_owner_only_delete() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/auth/register")
+                .uri("/api/v2/auth/register")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     json!({
@@ -298,7 +298,7 @@ async fn create_feed_and_owner_only_delete() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/auth/register")
+                .uri("/api/v2/auth/register")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     json!({
@@ -324,7 +324,7 @@ async fn create_feed_and_owner_only_delete() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(format!("/api/v1/users/{b_id}/follow"))
+                .uri(format!("/api/v2/users/{b_id}/follow"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -340,7 +340,7 @@ async fn create_feed_and_owner_only_delete() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/posts")
+                .uri("/api/v2/posts")
                 .header(header::AUTHORIZATION, format!("Bearer {b_token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
@@ -376,14 +376,14 @@ async fn create_feed_and_owner_only_delete() {
     assert_eq!(created["caption"], "Sunset over Fungram");
     assert_eq!(created["media"].as_array().unwrap().len(), 2);
 
-    // GET /api/v1/posts/{id}
+    // GET /api/v2/posts/{id}
     let get_resp = app
         .router
         .clone()
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri(format!("/api/v1/posts/{post_id}"))
+                .uri(format!("/api/v2/posts/{post_id}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -395,14 +395,14 @@ async fn create_feed_and_owner_only_delete() {
     assert_eq!(fetched["media"][0]["position"], 0);
     assert_eq!(fetched["media"][1]["position"], 1);
 
-    // User A sees User B's post in GET /api/v1/feed/home
+    // User A sees User B's post in GET /api/v2/feed/home
     let home_resp = app
         .router
         .clone()
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri("/api/v1/feed/home?limit=20")
+                .uri("/api/v2/feed/home?limit=20")
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -421,7 +421,7 @@ async fn create_feed_and_owner_only_delete() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri("/api/v1/feed/explore?limit=20")
+                .uri("/api/v2/feed/explore?limit=20")
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -439,7 +439,7 @@ async fn create_feed_and_owner_only_delete() {
         .oneshot(
             Request::builder()
                 .method("DELETE")
-                .uri(format!("/api/v1/posts/{post_id}"))
+                .uri(format!("/api/v2/posts/{post_id}"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -457,7 +457,7 @@ async fn create_feed_and_owner_only_delete() {
         .oneshot(
             Request::builder()
                 .method("DELETE")
-                .uri(format!("/api/v1/posts/{post_id}"))
+                .uri(format!("/api/v2/posts/{post_id}"))
                 .header(header::AUTHORIZATION, format!("Bearer {b_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -466,14 +466,14 @@ async fn create_feed_and_owner_only_delete() {
         .unwrap();
     assert_eq!(owner_del.status(), StatusCode::NO_CONTENT);
 
-    // Subsequent GET /api/v1/posts/{id} -> 404 NOT FOUND
+    // Subsequent GET /api/v2/posts/{id} -> 404 NOT FOUND
     let get_after_del = app
         .router
         .clone()
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri(format!("/api/v1/posts/{post_id}"))
+                .uri(format!("/api/v2/posts/{post_id}"))
                 .body(Body::empty())
                 .unwrap(),
         )

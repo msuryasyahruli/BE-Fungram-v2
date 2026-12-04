@@ -169,7 +169,7 @@ async fn register_rejects_invalid_input_with_422() {
 
     let req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/register")
+        .uri("/api/v2/auth/register")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
@@ -196,7 +196,7 @@ async fn login_rejects_malformed_json_with_json_envelope() {
 
     let req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/login")
+        .uri("/api/v2/auth/login")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from("{bad"))
         .unwrap();
@@ -217,7 +217,7 @@ async fn register_and_login_reject_oversized_password_and_invalid_usernames() {
     // Register with >128-char password -> 422 VALIDATION_ERROR
     let reg_pw_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/register")
+        .uri("/api/v2/auth/register")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
@@ -237,7 +237,7 @@ async fn register_and_login_reject_oversized_password_and_invalid_usernames() {
     // Login with >128-char password -> 422 VALIDATION_ERROR
     let login_pw_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/login")
+        .uri("/api/v2/auth/login")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
@@ -257,7 +257,7 @@ async fn register_and_login_reject_oversized_password_and_invalid_usernames() {
     for reserved in ["search", "SEARCH", "Me"] {
         let req = Request::builder()
             .method("POST")
-            .uri("/api/v1/auth/register")
+            .uri("/api/v2/auth/register")
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(
                 json!({
@@ -278,7 +278,7 @@ async fn register_and_login_reject_oversized_password_and_invalid_usernames() {
     // Disallowed character username "user@evil" -> 422 VALIDATION_ERROR
     let bad_user_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/register")
+        .uri("/api/v2/auth/register")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
@@ -298,7 +298,7 @@ async fn register_and_login_reject_oversized_password_and_invalid_usernames() {
     // Oversized display_name (>100 chars after trim) -> 422 VALIDATION_ERROR
     let bad_dn_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/register")
+        .uri("/api/v2/auth/register")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
@@ -331,7 +331,7 @@ async fn register_and_login_returns_tokens() {
 
     let register_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/register")
+        .uri("/api/v2/auth/register")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
@@ -354,7 +354,7 @@ async fn register_and_login_returns_tokens() {
 
     let login_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/login")
+        .uri("/api/v2/auth/login")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
@@ -387,7 +387,7 @@ async fn refresh_with_revoked_token_returns_401() {
 
     let register_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/register")
+        .uri("/api/v2/auth/register")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
@@ -407,7 +407,7 @@ async fn refresh_with_revoked_token_returns_401() {
     // Logout to revoke refresh token
     let logout_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/logout")
+        .uri("/api/v2/auth/logout")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "refresh_token": refresh_token }).to_string()))
         .unwrap();
@@ -418,7 +418,7 @@ async fn refresh_with_revoked_token_returns_401() {
     // Attempting to refresh with the revoked token must return 401 UNAUTHORIZED
     let refresh_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/refresh")
+        .uri("/api/v2/auth/refresh")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "refresh_token": refresh_token }).to_string()))
         .unwrap();

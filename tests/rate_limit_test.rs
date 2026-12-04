@@ -56,7 +56,7 @@ async fn auth_login_returns_429_after_limit_exceeded() {
     for i in 0..3 {
         let req = Request::builder()
             .method("POST")
-            .uri("/api/v1/auth/login")
+            .uri("/api/v2/auth/login")
             .header(header::CONTENT_TYPE, "application/json")
             .extension(ConnectInfo(peer_addr))
             .body(Body::from("{}"))
@@ -73,7 +73,7 @@ async fn auth_login_returns_429_after_limit_exceeded() {
 
     let req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/login")
+        .uri("/api/v2/auth/login")
         .header(header::CONTENT_TYPE, "application/json")
         .extension(ConnectInfo(peer_addr))
         .body(Body::from("{}"))
@@ -107,7 +107,7 @@ async fn media_presign_returns_429_after_limit_exceeded() {
     for i in 0..2 {
         let req = Request::builder()
             .method("POST")
-            .uri("/api/v1/media/presign")
+            .uri("/api/v2/media/presign")
             .header(header::CONTENT_TYPE, "application/json")
             .extension(ConnectInfo(peer_addr))
             .body(Body::from("{}"))
@@ -124,7 +124,7 @@ async fn media_presign_returns_429_after_limit_exceeded() {
 
     let req = Request::builder()
         .method("POST")
-        .uri("/api/v1/media/presign")
+        .uri("/api/v2/media/presign")
         .header(header::CONTENT_TYPE, "application/json")
         .extension(ConnectInfo(peer_addr))
         .body(Body::from("{}"))
@@ -149,7 +149,7 @@ async fn untrusted_proxy_headers_cannot_bypass_rate_limit() {
         let spoofed_ip = format!("spoofed-{}-{}", i, Uuid::new_v4());
         let req = Request::builder()
             .method("POST")
-            .uri("/api/v1/auth/login")
+            .uri("/api/v2/auth/login")
             .header(header::CONTENT_TYPE, "application/json")
             .header("x-forwarded-for", &spoofed_ip)
             .header("x-real-ip", &spoofed_ip)
@@ -164,7 +164,7 @@ async fn untrusted_proxy_headers_cannot_bypass_rate_limit() {
     let rotated_ip = format!("spoofed-bypass-{}", Uuid::new_v4());
     let req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/login")
+        .uri("/api/v2/auth/login")
         .header(header::CONTENT_TYPE, "application/json")
         .header("x-forwarded-for", &rotated_ip)
         .header("x-real-ip", &rotated_ip)
@@ -189,7 +189,7 @@ async fn trusted_proxy_headers_isolate_unique_forwarded_ips() {
     for _ in 0..2 {
         let req = Request::builder()
             .method("POST")
-            .uri("/api/v1/auth/login")
+            .uri("/api/v2/auth/login")
             .header(header::CONTENT_TYPE, "application/json")
             .header("x-forwarded-for", format!("{client_ip_a}, 10.0.0.1"))
             .extension(ConnectInfo(shared_proxy_addr))
@@ -203,7 +203,7 @@ async fn trusted_proxy_headers_isolate_unique_forwarded_ips() {
     // 3rd request for client A is rate limited
     let limited_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/login")
+        .uri("/api/v2/auth/login")
         .header(header::CONTENT_TYPE, "application/json")
         .header("x-forwarded-for", &client_ip_a)
         .extension(ConnectInfo(shared_proxy_addr))
@@ -216,7 +216,7 @@ async fn trusted_proxy_headers_isolate_unique_forwarded_ips() {
     // Client B behind the same proxy is unaffected
     let other_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/login")
+        .uri("/api/v2/auth/login")
         .header(header::CONTENT_TYPE, "application/json")
         .header("x-forwarded-for", &client_ip_b)
         .extension(ConnectInfo(shared_proxy_addr))

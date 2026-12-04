@@ -82,7 +82,7 @@ async fn self_follow_returns_validation_error() {
 
     let req = Request::builder()
         .method("POST")
-        .uri(format!("/api/v1/users/{user_id}/follow"))
+        .uri(format!("/api/v2/users/{user_id}/follow"))
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .body(Body::empty())
         .unwrap();
@@ -99,7 +99,7 @@ async fn unauthenticated_users_me_returns_401() {
 
     let req = Request::builder()
         .method("GET")
-        .uri("/api/v1/users/me")
+        .uri("/api/v2/users/me")
         .body(Body::empty())
         .unwrap();
 
@@ -119,7 +119,7 @@ async fn update_profile_rejects_invalid_payload() {
     let long_bio = "a".repeat(501);
     let req = Request::builder()
         .method("PATCH")
-        .uri("/api/v1/users/me")
+        .uri("/api/v2/users/me")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "bio": long_bio }).to_string()))
@@ -142,7 +142,7 @@ async fn update_profile_rejects_unsafe_or_invalid_avatar_url() {
     for bad_url in ["javascript:alert(1)", "not-a-url"] {
         let req = Request::builder()
             .method("PATCH")
-            .uri("/api/v1/users/me")
+            .uri("/api/v2/users/me")
             .header(header::AUTHORIZATION, format!("Bearer {token}"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(json!({ "avatar_url": bad_url }).to_string()))
@@ -170,7 +170,7 @@ async fn profile_update_and_search() {
     // Register user
     let reg_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/auth/register")
+        .uri("/api/v2/auth/register")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
@@ -187,10 +187,10 @@ async fn profile_update_and_search() {
     let reg_body = response_json(reg_resp).await;
     let token = reg_body["access_token"].as_str().unwrap().to_string();
 
-    // Update profile via PATCH /api/v1/users/me
+    // Update profile via PATCH /api/v2/users/me
     let patch_req = Request::builder()
         .method("PATCH")
-        .uri("/api/v1/users/me")
+        .uri("/api/v2/users/me")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
@@ -210,10 +210,10 @@ async fn profile_update_and_search() {
     assert_eq!(patch_body["following_count"], 0);
     assert_eq!(patch_body["posts_count"], 0);
 
-    // Fetch via GET /api/v1/users/{username}
+    // Fetch via GET /api/v2/users/{username}
     let get_req = Request::builder()
         .method("GET")
-        .uri(format!("/api/v1/users/{username}"))
+        .uri(format!("/api/v2/users/{username}"))
         .body(Body::empty())
         .unwrap();
     let get_resp = app.router.clone().oneshot(get_req).await.unwrap();
@@ -223,10 +223,10 @@ async fn profile_update_and_search() {
     assert_eq!(get_body["display_name"], "Updated Name");
     assert_eq!(get_body["bio"], "Hello from Fungram!");
 
-    // Search via GET /api/v1/users/search?q=...
+    // Search via GET /api/v2/users/search?q=...
     let search_req = Request::builder()
         .method("GET")
-        .uri(format!("/api/v1/users/search?q={username}&limit=10"))
+        .uri(format!("/api/v2/users/search?q={username}&limit=10"))
         .body(Body::empty())
         .unwrap();
     let search_resp = app.router.clone().oneshot(search_req).await.unwrap();
@@ -257,7 +257,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/auth/register")
+                .uri("/api/v2/auth/register")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     json!({
@@ -283,7 +283,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/auth/register")
+                .uri("/api/v2/auth/register")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     json!({
@@ -309,7 +309,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(format!("/api/v1/users/{a_id}/follow"))
+                .uri(format!("/api/v2/users/{a_id}/follow"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -325,7 +325,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(format!("/api/v1/users/{b_id}/follow"))
+                .uri(format!("/api/v2/users/{b_id}/follow"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -341,7 +341,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(format!("/api/v1/users/{b_id}/follow"))
+                .uri(format!("/api/v2/users/{b_id}/follow"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -357,7 +357,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri("/api/v1/notifications?limit=20")
+                .uri("/api/v2/notifications?limit=20")
                 .header(header::AUTHORIZATION, format!("Bearer {b_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -381,7 +381,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri(format!("/api/v1/users/{user_b_name}"))
+                .uri(format!("/api/v2/users/{user_b_name}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -398,7 +398,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri(format!("/api/v1/users/{b_id}/followers"))
+                .uri(format!("/api/v2/users/{b_id}/followers"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -417,7 +417,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri(format!("/api/v1/users/{a_id}/following"))
+                .uri(format!("/api/v2/users/{a_id}/following"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -436,7 +436,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("DELETE")
-                .uri(format!("/api/v1/users/{b_id}/follow"))
+                .uri(format!("/api/v2/users/{b_id}/follow"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -452,7 +452,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri(format!("/api/v1/users/{user_b_name}"))
+                .uri(format!("/api/v2/users/{user_b_name}"))
                 .body(Body::empty())
                 .unwrap(),
         )

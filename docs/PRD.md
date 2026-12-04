@@ -83,46 +83,46 @@
 
 ---
 
-## 5. Rancangan Endpoint API (`/api/v1`)
+## 5. Rancangan Endpoint API (`/api/v2`)
 
 ### Auth
-- `POST /api/v1/auth/register` — Daftar akun baru
-- `POST /api/v1/auth/login` — Login dan dapatkan token
-- `POST /api/v1/auth/refresh` — Perbarui access token
-- `POST /api/v1/auth/logout` — Cabut refresh token
+- `POST /api/v2/auth/register` — Daftar akun baru
+- `POST /api/v2/auth/login` — Login dan dapatkan token
+- `POST /api/v2/auth/refresh` — Perbarui access token
+- `POST /api/v2/auth/logout` — Cabut refresh token
 
 ### Users & Social Graph
-- `GET /api/v1/users/me` — Profil pengguna saat ini
-- `PATCH /api/v1/users/me` — Perbarui profil
-- `GET /api/v1/users/:username` — Lihat profil pengguna
-- `GET /api/v1/users/search?q=...` — Cari pengguna
-- `POST /api/v1/users/:id/follow` — Follow pengguna
-- `DELETE /api/v1/users/:id/follow` — Unfollow pengguna
-- `GET /api/v1/users/:id/followers` — Daftar followers
-- `GET /api/v1/users/:id/following` — Daftar following
+- `GET /api/v2/users/me` — Profil pengguna saat ini
+- `PATCH /api/v2/users/me` — Perbarui profil
+- `GET /api/v2/users/:username` — Lihat profil pengguna
+- `GET /api/v2/users/search?q=...` — Cari pengguna
+- `POST /api/v2/users/:id/follow` — Follow pengguna
+- `DELETE /api/v2/users/:id/follow` — Unfollow pengguna
+- `GET /api/v2/users/:id/followers` — Daftar followers
+- `GET /api/v2/users/:id/following` — Daftar following
 
 ### Posts, Feed & Interactions
-- `POST /api/v1/posts` — Buat post baru
-- `GET /api/v1/posts/:id` — Detail post
-- `DELETE /api/v1/posts/:id` — Hapus post milik sendiri
-- `GET /api/v1/feed/home` — Home feed (cursor pagination)
-- `GET /api/v1/feed/explore` — Explore feed (cursor pagination)
-- `POST /api/v1/posts/:id/like` — Like post
-- `DELETE /api/v1/posts/:id/like` — Unlike post
-- `GET /api/v1/posts/:id/comments` — Daftar komentar
-- `POST /api/v1/posts/:id/comments` — Tambah komentar
-- `DELETE /api/v1/comments/:id` — Hapus komentar
+- `POST /api/v2/posts` — Buat post baru
+- `GET /api/v2/posts/:id` — Detail post
+- `DELETE /api/v2/posts/:id` — Hapus post milik sendiri
+- `GET /api/v2/feed/home` — Home feed (cursor pagination)
+- `GET /api/v2/feed/explore` — Explore feed (cursor pagination)
+- `POST /api/v2/posts/:id/like` — Like post
+- `DELETE /api/v2/posts/:id/like` — Unlike post
+- `GET /api/v2/posts/:id/comments` — Daftar komentar
+- `POST /api/v2/posts/:id/comments` — Tambah komentar
+- `DELETE /api/v2/comments/:id` — Hapus komentar
 
 ### Media, Real-Time & Notifications
-- `POST /api/v1/media/presign` — Minta presigned URL untuk upload media
-- `GET /api/v1/ws` — Koneksi WebSocket terautentikasi (event DM, typing, read receipt, notifikasi real-time)
-- `GET /api/v1/conversations` — Daftar percakapan DM pengguna
-- `POST /api/v1/conversations` — Mulai atau ambil percakapan 1-on-1 dengan pengguna lain
-- `GET /api/v1/conversations/:id/messages` — Riwayat pesan dalam percakapan (cursor pagination)
-- `POST /api/v1/conversations/:id/messages` — Kirim pesan DM (REST fallback)
-- `PATCH /api/v1/conversations/:id/read` — Tandai pesan dalam percakapan sudah dibaca
-- `GET /api/v1/notifications` — Daftar notifikasi pengguna
-- `PATCH /api/v1/notifications/read` — Tandai notifikasi sudah dibaca
+- `POST /api/v2/media/presign` — Minta presigned URL untuk upload media
+- `GET /api/v2/ws` — Koneksi WebSocket terautentikasi (event DM, typing, read receipt, notifikasi real-time)
+- `GET /api/v2/conversations` — Daftar percakapan DM pengguna
+- `POST /api/v2/conversations` — Mulai atau ambil percakapan 1-on-1 dengan pengguna lain
+- `GET /api/v2/conversations/:id/messages` — Riwayat pesan dalam percakapan (cursor pagination)
+- `POST /api/v2/conversations/:id/messages` — Kirim pesan DM (REST fallback)
+- `PATCH /api/v2/conversations/:id/read` — Tandai pesan dalam percakapan sudah dibaca
+- `GET /api/v2/notifications` — Daftar notifikasi pengguna
+- `PATCH /api/v2/notifications/read` — Tandai notifikasi sudah dibaca
 
 ### System
 - `GET /health` — Health check service & koneksi database

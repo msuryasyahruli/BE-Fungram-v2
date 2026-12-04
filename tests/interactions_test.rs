@@ -49,7 +49,7 @@ async fn create_comment_rejects_empty_or_whitespace_body() {
     for bad_body in ["", "   ", "\n\t  "] {
         let req = Request::builder()
             .method("POST")
-            .uri(format!("/api/v1/posts/{post_id}/comments"))
+            .uri(format!("/api/v2/posts/{post_id}/comments"))
             .header(header::AUTHORIZATION, format!("Bearer {token}"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(json!({ "body": bad_body }).to_string()))
@@ -65,7 +65,7 @@ async fn create_comment_rejects_empty_or_whitespace_body() {
     let oversized = "a".repeat(2001);
     let req = Request::builder()
         .method("POST")
-        .uri(format!("/api/v1/posts/{post_id}/comments"))
+        .uri(format!("/api/v2/posts/{post_id}/comments"))
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "body": oversized }).to_string()))
@@ -83,7 +83,7 @@ async fn notifications_require_auth() {
 
     let req = Request::builder()
         .method("GET")
-        .uri("/api/v1/notifications")
+        .uri("/api/v2/notifications")
         .body(Body::empty())
         .unwrap();
 
@@ -100,7 +100,7 @@ async fn like_post_requires_auth() {
 
     let req = Request::builder()
         .method("POST")
-        .uri(format!("/api/v1/posts/{post_id}/like"))
+        .uri(format!("/api/v2/posts/{post_id}/like"))
         .body(Body::empty())
         .unwrap();
 
@@ -163,7 +163,7 @@ async fn like_unlike_and_comment_lifecycle() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/auth/register")
+                .uri("/api/v2/auth/register")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     json!({
@@ -189,7 +189,7 @@ async fn like_unlike_and_comment_lifecycle() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/auth/register")
+                .uri("/api/v2/auth/register")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     json!({
@@ -214,7 +214,7 @@ async fn like_unlike_and_comment_lifecycle() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/posts")
+                .uri("/api/v2/posts")
                 .header(header::AUTHORIZATION, format!("Bearer {b_token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
@@ -243,7 +243,7 @@ async fn like_unlike_and_comment_lifecycle() {
             .oneshot(
                 Request::builder()
                     .method("POST")
-                    .uri(format!("/api/v1/posts/{post_id}/like"))
+                    .uri(format!("/api/v2/posts/{post_id}/like"))
                     .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                     .body(Body::empty())
                     .unwrap(),
@@ -260,7 +260,7 @@ async fn like_unlike_and_comment_lifecycle() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(format!("/api/v1/posts/{post_id}/comments"))
+                .uri(format!("/api/v2/posts/{post_id}/comments"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(json!({ "body": "Great shot!" }).to_string()))
@@ -281,7 +281,7 @@ async fn like_unlike_and_comment_lifecycle() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri(format!("/api/v1/posts/{post_id}/comments?limit=10"))
+                .uri(format!("/api/v2/posts/{post_id}/comments?limit=10"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -300,7 +300,7 @@ async fn like_unlike_and_comment_lifecycle() {
         .oneshot(
             Request::builder()
                 .method("DELETE")
-                .uri(format!("/api/v1/posts/{post_id}/like"))
+                .uri(format!("/api/v2/posts/{post_id}/like"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -316,7 +316,7 @@ async fn like_unlike_and_comment_lifecycle() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri("/api/v1/notifications?limit=20")
+                .uri("/api/v2/notifications?limit=20")
                 .header(header::AUTHORIZATION, format!("Bearer {b_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -338,7 +338,7 @@ async fn like_unlike_and_comment_lifecycle() {
         .oneshot(
             Request::builder()
                 .method("PATCH")
-                .uri("/api/v1/notifications/read")
+                .uri("/api/v2/notifications/read")
                 .header(header::AUTHORIZATION, format!("Bearer {b_token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(json!({}).to_string()))
@@ -355,7 +355,7 @@ async fn like_unlike_and_comment_lifecycle() {
         .oneshot(
             Request::builder()
                 .method("GET")
-                .uri("/api/v1/notifications?limit=20")
+                .uri("/api/v2/notifications?limit=20")
                 .header(header::AUTHORIZATION, format!("Bearer {b_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -389,7 +389,7 @@ async fn delete_comment_forbidden_for_non_owner() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/auth/register")
+                .uri("/api/v2/auth/register")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     json!({
@@ -416,7 +416,7 @@ async fn delete_comment_forbidden_for_non_owner() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/auth/register")
+                .uri("/api/v2/auth/register")
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
                     json!({
@@ -443,7 +443,7 @@ async fn delete_comment_forbidden_for_non_owner() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri("/api/v1/posts")
+                .uri("/api/v2/posts")
                 .header(header::AUTHORIZATION, format!("Bearer {b_token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(
@@ -473,7 +473,7 @@ async fn delete_comment_forbidden_for_non_owner() {
         .oneshot(
             Request::builder()
                 .method("POST")
-                .uri(format!("/api/v1/posts/{post_id}/comments"))
+                .uri(format!("/api/v2/posts/{post_id}/comments"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(Body::from(json!({ "body": "My comment" }).to_string()))
@@ -494,7 +494,7 @@ async fn delete_comment_forbidden_for_non_owner() {
         .oneshot(
             Request::builder()
                 .method("DELETE")
-                .uri(format!("/api/v1/comments/{comment_id}"))
+                .uri(format!("/api/v2/comments/{comment_id}"))
                 .header(header::AUTHORIZATION, format!("Bearer {b_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -512,7 +512,7 @@ async fn delete_comment_forbidden_for_non_owner() {
         .oneshot(
             Request::builder()
                 .method("DELETE")
-                .uri(format!("/api/v1/comments/{comment_id}"))
+                .uri(format!("/api/v2/comments/{comment_id}"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .body(Body::empty())
                 .unwrap(),
@@ -528,7 +528,7 @@ async fn delete_comment_forbidden_for_non_owner() {
         .oneshot(
             Request::builder()
                 .method("DELETE")
-                .uri(format!("/api/v1/comments/{comment_id}"))
+                .uri(format!("/api/v2/comments/{comment_id}"))
                 .header(header::AUTHORIZATION, format!("Bearer {a_token}"))
                 .body(Body::empty())
                 .unwrap(),

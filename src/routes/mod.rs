@@ -4,7 +4,7 @@ use crate::{middleware::rate_limit::rate_limit_middleware, state::AppState};
 
 pub mod health;
 
-pub fn api_v1_router(state: AppState) -> Router<AppState> {
+pub fn api_v2_router(state: AppState) -> Router<AppState> {
     let auth_router = crate::auth::handler::router().route_layer(from_fn_with_state(
         (state.clone(), "auth"),
         rate_limit_middleware,

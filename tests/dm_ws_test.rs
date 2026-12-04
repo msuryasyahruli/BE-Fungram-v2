@@ -52,7 +52,7 @@ async fn ws_rejects_unauthenticated_connection() {
     // Missing token
     let req = Request::builder()
         .method("GET")
-        .uri("/api/v1/ws")
+        .uri("/api/v2/ws")
         .body(Body::empty())
         .unwrap();
 
@@ -64,7 +64,7 @@ async fn ws_rejects_unauthenticated_connection() {
     // Invalid query token
     let req = Request::builder()
         .method("GET")
-        .uri("/api/v1/ws?token=bad")
+        .uri("/api/v2/ws?token=bad")
         .body(Body::empty())
         .unwrap();
 
@@ -83,7 +83,7 @@ async fn create_conversation_rejects_self_dm() {
 
     let req = Request::builder()
         .method("POST")
-        .uri("/api/v1/conversations")
+        .uri("/api/v2/conversations")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "participant_id": user_id }).to_string()))
@@ -106,7 +106,7 @@ async fn send_message_rejects_empty_body_and_no_media() {
     // Whitespace body and null media_url -> 422
     let req = Request::builder()
         .method("POST")
-        .uri(format!("/api/v1/conversations/{conversation_id}/messages"))
+        .uri(format!("/api/v2/conversations/{conversation_id}/messages"))
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
@@ -123,7 +123,7 @@ async fn send_message_rejects_empty_body_and_no_media() {
     let oversized = "a".repeat(4001);
     let req = Request::builder()
         .method("POST")
-        .uri(format!("/api/v1/conversations/{conversation_id}/messages"))
+        .uri(format!("/api/v2/conversations/{conversation_id}/messages"))
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
@@ -148,7 +148,7 @@ async fn send_message_rejects_unsafe_or_invalid_media_url() {
     for bad_url in ["javascript:alert(1)", "not-a-url"] {
         let req = Request::builder()
             .method("POST")
-            .uri(format!("/api/v1/conversations/{conversation_id}/messages"))
+            .uri(format!("/api/v2/conversations/{conversation_id}/messages"))
             .header(header::AUTHORIZATION, format!("Bearer {token}"))
             .header(header::CONTENT_TYPE, "application/json")
             .body(Body::from(
@@ -190,7 +190,7 @@ async fn ws_upgrade_and_ping_pong_lifecycle_over_tcp() {
     });
 
     // Unauthenticated upgrade fails with 401
-    let unauth_err = connect_async(format!("ws://{addr}/api/v1/ws"))
+    let unauth_err = connect_async(format!("ws://{addr}/api/v2/ws"))
         .await
         .expect_err("unauthenticated websocket handshake must fail");
     match unauth_err {
@@ -199,7 +199,7 @@ async fn ws_upgrade_and_ping_pong_lifecycle_over_tcp() {
     }
 
     // Authenticated upgrade succeeds and handles Ping/Pong + Close even with unreachable Redis
-    let (mut ws, resp) = connect_async(format!("ws://{addr}/api/v1/ws?token={token}"))
+    let (mut ws, resp) = connect_async(format!("ws://{addr}/api/v2/ws?token={token}"))
         .await
         .expect("authenticated websocket upgrade should succeed");
     assert_eq!(resp.status(), StatusCode::SWITCHING_PROTOCOLS);
@@ -311,7 +311,7 @@ async fn dm_rest_lifecycle_and_participant_isolation() {
     // User A creates 1-on-1 conversation with B
     let create_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/conversations")
+        .uri("/api/v2/conversations")
         .header(header::AUTHORIZATION, format!("Bearer {token_a}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "participant_id": user_b }).to_string()))
@@ -329,7 +329,7 @@ async fn dm_rest_lifecycle_and_participant_isolation() {
     // User B requesting conversation with A returns same conversation deterministically
     let dup_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/conversations")
+        .uri("/api/v2/conversations")
         .header(header::AUTHORIZATION, format!("Bearer {token_b}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "participant_id": user_a }).to_string()))
@@ -343,7 +343,7 @@ async fn dm_rest_lifecycle_and_participant_isolation() {
     // User A sends a DM
     let send_req = Request::builder()
         .method("POST")
-        .uri(format!("/api/v1/conversations/{conv_id}/messages"))
+        .uri(format!("/api/v2/conversations/{conv_id}/messages"))
         .header(header::AUTHORIZATION, format!("Bearer {token_a}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
@@ -360,7 +360,7 @@ async fn dm_rest_lifecycle_and_participant_isolation() {
     // User B lists conversations and sees the conversation
     let list_conv_req = Request::builder()
         .method("GET")
-        .uri("/api/v1/conversations")
+        .uri("/api/v2/conversations")
         .header(header::AUTHORIZATION, format!("Bearer {token_b}"))
         .body(Body::empty())
         .unwrap();
@@ -374,7 +374,7 @@ async fn dm_rest_lifecycle_and_participant_isolation() {
     // User B reads messages
     let list_msg_req = Request::builder()
         .method("GET")
-        .uri(format!("/api/v1/conversations/{conv_id}/messages"))
+        .uri(format!("/api/v2/conversations/{conv_id}/messages"))
         .header(header::AUTHORIZATION, format!("Bearer {token_b}"))
         .body(Body::empty())
         .unwrap();
@@ -389,7 +389,7 @@ async fn dm_rest_lifecycle_and_participant_isolation() {
     // User B marks conversation read
     let read_req = Request::builder()
         .method("PATCH")
-        .uri(format!("/api/v1/conversations/{conv_id}/read"))
+        .uri(format!("/api/v2/conversations/{conv_id}/read"))
         .header(header::AUTHORIZATION, format!("Bearer {token_b}"))
         .body(Body::empty())
         .unwrap();
@@ -397,10 +397,10 @@ async fn dm_rest_lifecycle_and_participant_isolation() {
     let read_resp = app_ctx.router.clone().oneshot(read_req).await.unwrap();
     assert_eq!(read_resp.status(), StatusCode::NO_CONTENT);
 
-    // User C (non-participant) calling GET /api/v1/conversations/{id}/messages returns 403 FORBIDDEN
+    // User C (non-participant) calling GET /api/v2/conversations/{id}/messages returns 403 FORBIDDEN
     let forbidden_req = Request::builder()
         .method("GET")
-        .uri(format!("/api/v1/conversations/{conv_id}/messages"))
+        .uri(format!("/api/v2/conversations/{conv_id}/messages"))
         .header(header::AUTHORIZATION, format!("Bearer {token_c}"))
         .body(Body::empty())
         .unwrap();
@@ -482,7 +482,7 @@ async fn ws_live_pubsub_delivers_dm_and_notification_events() {
     // Create conversation between A and B
     let create_req = Request::builder()
         .method("POST")
-        .uri("/api/v1/conversations")
+        .uri("/api/v2/conversations")
         .header(header::AUTHORIZATION, format!("Bearer {token_a}"))
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "participant_id": user_b }).to_string()))
@@ -508,10 +508,10 @@ async fn ws_live_pubsub_delivers_dm_and_notification_events() {
         .await;
     });
 
-    let (mut ws_a, _) = connect_async(format!("ws://{addr}/api/v1/ws?token={token_a}"))
+    let (mut ws_a, _) = connect_async(format!("ws://{addr}/api/v2/ws?token={token_a}"))
         .await
         .expect("ws_a connect");
-    let (mut ws_b, _) = connect_async(format!("ws://{addr}/api/v1/ws?token={token_b}"))
+    let (mut ws_b, _) = connect_async(format!("ws://{addr}/api/v2/ws?token={token_b}"))
         .await
         .expect("ws_b connect");
 
@@ -598,7 +598,7 @@ async fn ws_live_pubsub_delivers_dm_and_notification_events() {
     // 4. notification.new (A follows B via REST -> delivered via Redis Pub/Sub to B)
     let follow_req = Request::builder()
         .method("POST")
-        .uri(format!("/api/v1/users/{user_b}/follow"))
+        .uri(format!("/api/v2/users/{user_b}/follow"))
         .header(header::AUTHORIZATION, format!("Bearer {token_a}"))
         .body(Body::empty())
         .unwrap();

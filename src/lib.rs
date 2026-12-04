@@ -22,7 +22,7 @@ pub mod ws;
 pub fn build_router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(routes::health::health_handler))
-        .nest("/api/v1", routes::api_v1_router(state.clone()))
+        .nest("/api/v2", routes::api_v2_router(state.clone()))
         .fallback(|| async { AppError::NotFound })
         .layer(TraceLayer::new_for_http())
         .with_state(state)
