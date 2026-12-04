@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, Query, State},
+    extract::State,
     http::StatusCode,
     routing::{delete, get, post},
     Json, Router,
@@ -9,6 +9,7 @@ use uuid::Uuid;
 use crate::{
     auth::jwt::AuthUser,
     error::AppError,
+    extract::{AppJson, AppPath, AppQuery},
     interactions::{repo, validate_comment_body, CommentResponse, CreateCommentRequest},
     notifications,
     state::AppState,
@@ -31,7 +32,7 @@ pub fn comments_router() -> Router<AppState> {
 async fn like_post_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Path(post_id): Path<Uuid>,
+    AppPath(post_id): AppPath<Uuid>,
 ) -> Result<StatusCode, AppError> {
     let post_owner_id = repo::get_active_post_owner(&state.db, post_id)
         .await?
@@ -55,7 +56,7 @@ async fn like_post_handler(
 async fn unlike_post_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Path(post_id): Path<Uuid>,
+    AppPath(post_id): AppPath<Uuid>,
 ) -> Result<StatusCode, AppError> {
     repo::unlike_post(&state.db, auth.user_id, post_id).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -63,8 +64,8 @@ async fn unlike_post_handler(
 
 async fn list_comments_handler(
     State(state): State<AppState>,
-    Path(post_id): Path<Uuid>,
-    Query(params): Query<PaginationQuery>,
+    AppPath(post_id): AppPath<Uuid>,
+    AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<CommentResponse>>, AppError> {
     let cursor = params
         .cursor
@@ -86,8 +87,8 @@ async fn list_comments_handler(
 async fn create_comment_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Path(post_id): Path<Uuid>,
-    Json(payload): Json<CreateCommentRequest>,
+    AppPath(post_id): AppPath<Uuid>,
+    AppJson(payload): AppJson<CreateCommentRequest>,
 ) -> Result<(StatusCode, Json<CommentResponse>), AppError> {
     let body = validate_comment_body(&payload.body)?;
 
@@ -112,7 +113,7 @@ async fn create_comment_handler(
 async fn delete_comment_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Path(comment_id): Path<Uuid>,
+    AppPath(comment_id): AppPath<Uuid>,
 ) -> Result<StatusCode, AppError> {
     repo::soft_delete_comment(&state.db, comment_id, auth.user_id).await?;
     Ok(StatusCode::NO_CONTENT)

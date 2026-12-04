@@ -7,6 +7,7 @@ pub mod auth;
 pub mod config;
 pub mod dm;
 pub mod error;
+pub mod extract;
 pub mod interactions;
 pub mod media;
 pub mod middleware;
@@ -15,6 +16,7 @@ pub mod posts;
 pub mod routes;
 pub mod state;
 pub mod users;
+pub mod validation;
 pub mod ws;
 
 pub fn build_router(state: AppState) -> Router {

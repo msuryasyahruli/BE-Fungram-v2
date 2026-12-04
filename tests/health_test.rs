@@ -26,6 +26,7 @@ fn test_config() -> Config {
         s3_secret_key: "minioadmin".to_string(),
         rate_limit_max_requests: 60,
         rate_limit_window_secs: 60,
+        trust_proxy_headers: false,
     }
 }
 

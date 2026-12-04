@@ -192,7 +192,7 @@ pub async fn follow_user(
     pool: &PgPool,
     follower_id: Uuid,
     following_id: Uuid,
-) -> Result<(), AppError> {
+) -> Result<bool, AppError> {
     let target_exists = sqlx::query_scalar::<_, bool>(
         r#"
         SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)
@@ -206,7 +206,7 @@ pub async fn follow_user(
         return Err(AppError::NotFound);
     }
 
-    sqlx::query(
+    let result = sqlx::query(
         r#"
         INSERT INTO follows (follower_id, following_id)
         VALUES ($1, $2)
@@ -218,7 +218,7 @@ pub async fn follow_user(
     .execute(pool)
     .await?;
 
-    Ok(())
+    Ok(result.rows_affected() > 0)
 }
 
 pub async fn unfollow_user(

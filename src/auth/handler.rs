@@ -6,6 +6,7 @@ use crate::{
         TokenPairResponse,
     },
     error::AppError,
+    extract::AppJson,
     state::AppState,
 };
 
@@ -19,7 +20,7 @@ pub fn router() -> Router<AppState> {
 
 async fn register_handler(
     State(state): State<AppState>,
-    Json(payload): Json<RegisterRequest>,
+    AppJson(payload): AppJson<RegisterRequest>,
 ) -> Result<(StatusCode, Json<AuthResponse>), AppError> {
     let response = service::register(&state, payload).await?;
     Ok((StatusCode::CREATED, Json(response)))
@@ -27,7 +28,7 @@ async fn register_handler(
 
 async fn login_handler(
     State(state): State<AppState>,
-    Json(payload): Json<LoginRequest>,
+    AppJson(payload): AppJson<LoginRequest>,
 ) -> Result<(StatusCode, Json<AuthResponse>), AppError> {
     let response = service::login(&state, payload).await?;
     Ok((StatusCode::OK, Json(response)))
@@ -35,7 +36,7 @@ async fn login_handler(
 
 async fn refresh_handler(
     State(state): State<AppState>,
-    Json(payload): Json<RefreshRequest>,
+    AppJson(payload): AppJson<RefreshRequest>,
 ) -> Result<(StatusCode, Json<TokenPairResponse>), AppError> {
     let response = service::refresh(&state, payload).await?;
     Ok((StatusCode::OK, Json(response)))
@@ -43,7 +44,7 @@ async fn refresh_handler(
 
 async fn logout_handler(
     State(state): State<AppState>,
-    Json(payload): Json<LogoutRequest>,
+    AppJson(payload): AppJson<LogoutRequest>,
 ) -> Result<StatusCode, AppError> {
     service::logout(&state, payload).await?;
     Ok(StatusCode::NO_CONTENT)

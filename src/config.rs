@@ -18,6 +18,7 @@ pub struct Config {
     pub s3_secret_key: String,
     pub rate_limit_max_requests: u64,
     pub rate_limit_window_secs: u64,
+    pub trust_proxy_headers: bool,
 }
 
 impl Config {
@@ -58,6 +59,13 @@ impl Config {
             .parse::<u64>()
             .context("RATE_LIMIT_WINDOW_SECS must be a valid u64")?;
 
+        let trust_proxy_headers = env::var("TRUST_PROXY_HEADERS")
+            .unwrap_or_else(|_| "false".to_string())
+            .trim()
+            .to_ascii_lowercase()
+            .parse::<bool>()
+            .context("TRUST_PROXY_HEADERS must be a valid boolean (true or false)")?;
+
         Ok(Self {
             host,
             port,
@@ -73,6 +81,7 @@ impl Config {
             s3_secret_key,
             rate_limit_max_requests,
             rate_limit_window_secs,
+            trust_proxy_headers,
         })
     }
 }

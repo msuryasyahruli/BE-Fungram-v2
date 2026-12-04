@@ -17,12 +17,13 @@ use crate::{
 
 #[derive(Debug, Deserialize, Validate)]
 pub struct RegisterRequest {
-    #[validate(length(min = 3, max = 32))]
+    #[validate(length(min = 3, max = 32), custom(function = "validate_username"))]
     pub username: String,
     #[validate(email)]
     pub email: String,
-    #[validate(length(min = 8))]
+    #[validate(length(min = 8, max = 128))]
     pub password: String,
+    #[validate(length(max = 100))]
     pub display_name: Option<String>,
 }
 
@@ -31,8 +32,28 @@ pub struct LoginRequest {
     #[serde(alias = "email")]
     #[validate(length(min = 1))]
     pub email_or_username: String,
-    #[validate(length(min = 1))]
+    #[validate(length(min = 1, max = 128))]
     pub password: String,
+}
+
+fn validate_username(username: &str) -> Result<(), validator::ValidationError> {
+    if !username
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        let mut err = validator::ValidationError::new("username_chars");
+        err.message = Some("username may only contain ASCII letters, digits, and '_'".into());
+        return Err(err);
+    }
+
+    let lower = username.to_ascii_lowercase();
+    if lower == "me" || lower == "search" {
+        let mut err = validator::ValidationError::new("reserved_username");
+        err.message = Some("username is reserved".into());
+        return Err(err);
+    }
+
+    Ok(())
 }
 
 #[derive(Debug, Deserialize, Validate)]
@@ -125,6 +146,7 @@ fn map_db_error(err: sqlx::Error) -> AppError {
 pub async fn register(state: &AppState, mut req: RegisterRequest) -> Result<AuthResponse, AppError> {
     req.username = req.username.trim().to_string();
     req.email = req.email.trim().to_lowercase();
+    req.display_name = req.display_name.map(|name| name.trim().to_string());
     validate_request(&req)?;
 
     let username = req.username;

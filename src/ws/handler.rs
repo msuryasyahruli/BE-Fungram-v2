@@ -3,7 +3,7 @@ use std::time::Duration;
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        FromRequestParts, Query, State,
+        FromRequestParts, State,
     },
     http::{header, request::Parts},
     response::Response,
@@ -19,6 +19,7 @@ use crate::{
     auth::jwt::verify_access_token,
     dm,
     error::AppError,
+    extract::AppQuery,
     notifications::repo::user_events_channel,
     state::AppState,
     ws::{pubsub, DmTypingData, WsClientFrame, WsServerEvent, PRESENCE_TTL_SECS},
@@ -51,7 +52,7 @@ impl FromRequestParts<AppState> for WsAuthUser {
         let token = match header_token {
             Some(t) => t,
             None => {
-                let Query(query) = Query::<WsQuery>::from_request_parts(parts, state)
+                let AppQuery(query) = AppQuery::<WsQuery>::from_request_parts(parts, state)
                     .await
                     .map_err(|_| AppError::Unauthorized)?;
                 query.token.ok_or(AppError::Unauthorized)?
@@ -76,7 +77,7 @@ pub async fn ws_handler(
 }
 
 async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
-    pubsub::set_presence(&state.redis, user_id, PRESENCE_TTL_SECS).await;
+    pubsub::set_presence(&state, user_id, PRESENCE_TTL_SECS).await;
 
     let (mut ws_sender, mut ws_receiver) = socket.split();
     let (tx, mut rx) = mpsc::channel::<String>(64);
@@ -130,7 +131,7 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
                 }
             }
             _ = presence_interval.tick() => {
-                pubsub::set_presence(&state.redis, user_id, PRESENCE_TTL_SECS).await;
+                pubsub::set_presence(&state, user_id, PRESENCE_TTL_SECS).await;
             }
             inbound = ws_receiver.next() => {
                 match inbound {
@@ -154,7 +155,7 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
     }
 
     pubsub_task.abort();
-    pubsub::clear_presence(&state.redis, user_id).await;
+    pubsub::clear_presence(&state, user_id).await;
 }
 
 async fn handle_client_text(
@@ -231,7 +232,7 @@ async fn handle_client_text(
                     user_id,
                 });
                 for recipient_id in recipients {
-                    pubsub::publish_user_event(&state.redis, recipient_id, &event).await;
+                    pubsub::publish_user_event(state, recipient_id, &event).await;
                 }
             }
         }

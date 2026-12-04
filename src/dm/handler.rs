@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, Query, State},
+    extract::State,
     http::StatusCode,
     routing::{get, patch},
     Json, Router,
@@ -14,6 +14,7 @@ use crate::{
         MessageResponse, SendMessageRequest,
     },
     error::AppError,
+    extract::{AppJson, AppPath, AppQuery},
     state::AppState,
     users::{clamp_limit, decode_cursor, CursorPage, PaginationQuery},
 };
@@ -34,7 +35,7 @@ pub fn router() -> Router<AppState> {
 async fn list_conversations_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Query(params): Query<PaginationQuery>,
+    AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<ConversationResponse>>, AppError> {
     let cursor = params
         .cursor
@@ -51,7 +52,7 @@ async fn list_conversations_handler(
 async fn create_conversation_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Json(payload): Json<CreateConversationRequest>,
+    AppJson(payload): AppJson<CreateConversationRequest>,
 ) -> Result<(StatusCode, Json<ConversationResponse>), AppError> {
     if payload.participant_id == auth.user_id {
         return Err(AppError::Validation(json!({
@@ -72,8 +73,8 @@ async fn create_conversation_handler(
 async fn list_messages_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Path(conversation_id): Path<Uuid>,
-    Query(params): Query<PaginationQuery>,
+    AppPath(conversation_id): AppPath<Uuid>,
+    AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<MessageResponse>>, AppError> {
     let cursor = params
         .cursor
@@ -90,8 +91,8 @@ async fn list_messages_handler(
 async fn send_message_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Path(conversation_id): Path<Uuid>,
-    Json(payload): Json<SendMessageRequest>,
+    AppPath(conversation_id): AppPath<Uuid>,
+    AppJson(payload): AppJson<SendMessageRequest>,
 ) -> Result<(StatusCode, Json<MessageResponse>), AppError> {
     let (body, media_url) =
         validate_message_content(payload.body.as_deref(), payload.media_url.as_deref())?;
@@ -104,7 +105,7 @@ async fn send_message_handler(
 async fn mark_read_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Path(conversation_id): Path<Uuid>,
+    AppPath(conversation_id): AppPath<Uuid>,
 ) -> Result<StatusCode, AppError> {
     repo::mark_conversation_read(&state, conversation_id, auth.user_id).await?;
     Ok(StatusCode::NO_CONTENT)

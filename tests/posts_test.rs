@@ -189,6 +189,70 @@ async fn feed_home_requires_auth() {
 }
 
 #[tokio::test]
+async fn invalid_uuid_path_and_query_return_json_error_envelope() {
+    let app = fungram_api::build_router(offline_state());
+
+    // Invalid UUID path -> JSON envelope, not plain text
+    let path_req = Request::builder()
+        .method("GET")
+        .uri("/api/v1/posts/not-a-uuid")
+        .body(Body::empty())
+        .unwrap();
+    let path_resp = app.clone().oneshot(path_req).await.unwrap();
+    assert_eq!(path_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let path_body = response_json(path_resp).await;
+    assert_eq!(path_body["error"]["code"], "VALIDATION_ERROR");
+    assert!(path_body["error"]["message"].is_string());
+    assert!(path_body["error"]["details"]["path"].is_array());
+
+    // Invalid query parameter -> JSON envelope
+    let query_req = Request::builder()
+        .method("GET")
+        .uri("/api/v1/feed/explore?limit=notanint")
+        .body(Body::empty())
+        .unwrap();
+    let query_resp = app.oneshot(query_req).await.unwrap();
+    assert_eq!(query_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let query_body = response_json(query_resp).await;
+    assert_eq!(query_body["error"]["code"], "VALIDATION_ERROR");
+    assert!(query_body["error"]["message"].is_string());
+    assert!(query_body["error"]["details"]["query"].is_array());
+}
+
+#[tokio::test]
+async fn create_post_rejects_unsafe_or_invalid_media_urls() {
+    let state = offline_state();
+    let user_id = Uuid::new_v4();
+    let token = issue_access_token(user_id, &state.config.jwt_secret, 900).unwrap();
+    let app = fungram_api::build_router(state);
+
+    for bad_url in ["javascript:alert(1)", "not-a-url"] {
+        let req = Request::builder()
+            .method("POST")
+            .uri("/api/v1/posts")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                json!({
+                    "caption": "hello",
+                    "media": [{
+                        "media_url": bad_url,
+                        "media_type": "image/jpeg"
+                    }]
+                })
+                .to_string(),
+            ))
+            .unwrap();
+
+        let resp = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body = response_json(resp).await;
+        assert_eq!(body["error"]["code"], "VALIDATION_ERROR");
+        assert!(body["error"]["details"]["media.0.media_url"].is_array());
+    }
+}
+
+#[tokio::test]
 async fn create_feed_and_owner_only_delete() {
     let Some(app) = common::spawn_test_app().await else {
         eprintln!(

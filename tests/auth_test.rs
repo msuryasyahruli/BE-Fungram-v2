@@ -191,6 +191,133 @@ async fn register_rejects_invalid_input_with_422() {
 }
 
 #[tokio::test]
+async fn login_rejects_malformed_json_with_json_envelope() {
+    let app = fungram_api::build_router(offline_state());
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/login")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from("{bad"))
+        .unwrap();
+
+    let resp = app.oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = response_json(resp).await;
+    assert_eq!(body["error"]["code"], "VALIDATION_ERROR");
+    assert!(body["error"]["message"].is_string());
+    assert!(body["error"]["details"]["body"].is_array());
+}
+
+#[tokio::test]
+async fn register_and_login_reject_oversized_password_and_invalid_usernames() {
+    let app = fungram_api::build_router(offline_state());
+    let oversized_password = "p".repeat(129);
+
+    // Register with >128-char password -> 422 VALIDATION_ERROR
+    let reg_pw_req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/register")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({
+                "username": "valid_user",
+                "email": "valid@example.com",
+                "password": oversized_password
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let reg_pw_resp = app.clone().oneshot(reg_pw_req).await.unwrap();
+    assert_eq!(reg_pw_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let reg_pw_body = response_json(reg_pw_resp).await;
+    assert_eq!(reg_pw_body["error"]["code"], "VALIDATION_ERROR");
+    assert!(reg_pw_body["error"]["details"]["password"].is_array());
+
+    // Login with >128-char password -> 422 VALIDATION_ERROR
+    let login_pw_req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/login")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({
+                "email_or_username": "valid@example.com",
+                "password": oversized_password
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let login_pw_resp = app.clone().oneshot(login_pw_req).await.unwrap();
+    assert_eq!(login_pw_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let login_pw_body = response_json(login_pw_resp).await;
+    assert_eq!(login_pw_body["error"]["code"], "VALIDATION_ERROR");
+    assert!(login_pw_body["error"]["details"]["password"].is_array());
+
+    // Reserved username "search" and "SEARCH" -> 422 VALIDATION_ERROR
+    for reserved in ["search", "SEARCH", "Me"] {
+        let req = Request::builder()
+            .method("POST")
+            .uri("/api/v1/auth/register")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(
+                json!({
+                    "username": reserved,
+                    "email": "valid@example.com",
+                    "password": "password123"
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let resp = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body = response_json(resp).await;
+        assert_eq!(body["error"]["code"], "VALIDATION_ERROR");
+        assert!(body["error"]["details"]["username"].is_array());
+    }
+
+    // Disallowed character username "user@evil" -> 422 VALIDATION_ERROR
+    let bad_user_req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/register")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({
+                "username": "user@evil",
+                "email": "valid@example.com",
+                "password": "password123"
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let bad_user_resp = app.clone().oneshot(bad_user_req).await.unwrap();
+    assert_eq!(bad_user_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let bad_user_body = response_json(bad_user_resp).await;
+    assert_eq!(bad_user_body["error"]["code"], "VALIDATION_ERROR");
+    assert!(bad_user_body["error"]["details"]["username"].is_array());
+
+    // Oversized display_name (>100 chars after trim) -> 422 VALIDATION_ERROR
+    let bad_dn_req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/register")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({
+                "username": "good_user_1",
+                "email": "valid@example.com",
+                "password": "password123",
+                "display_name": "d".repeat(101)
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let bad_dn_resp = app.oneshot(bad_dn_req).await.unwrap();
+    assert_eq!(bad_dn_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let bad_dn_body = response_json(bad_dn_resp).await;
+    assert_eq!(bad_dn_body["error"]["code"], "VALIDATION_ERROR");
+    assert!(bad_dn_body["error"]["details"]["display_name"].is_array());
+}
+
+#[tokio::test]
 async fn register_and_login_returns_tokens() {
     let Some(app) = common::spawn_test_app().await else {
         eprintln!("skipping register_and_login_returns_tokens: TEST_DATABASE_URL/DATABASE_URL unset");

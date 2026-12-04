@@ -20,6 +20,14 @@ pub fn test_database_url() -> Option<String> {
 }
 
 #[allow(dead_code)]
+pub fn test_redis_url() -> Option<String> {
+    std::env::var("TEST_REDIS_URL")
+        .or_else(|_| std::env::var("REDIS_URL"))
+        .ok()
+        .filter(|url| !url.trim().is_empty())
+}
+
+#[allow(dead_code)]
 pub fn test_config(database_url: String) -> Config {
     Config {
         host: "127.0.0.1".to_string(),
@@ -38,6 +46,7 @@ pub fn test_config(database_url: String) -> Config {
         s3_secret_key: "minioadmin".to_string(),
         rate_limit_max_requests: 60,
         rate_limit_window_secs: 60,
+        trust_proxy_headers: false,
     }
 }
 

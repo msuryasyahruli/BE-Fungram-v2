@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, Query, State},
+    extract::State,
     http::StatusCode,
     routing::{get, post},
     Json, Router,
@@ -9,6 +9,7 @@ use uuid::Uuid;
 use crate::{
     auth::jwt::AuthUser,
     error::AppError,
+    extract::{AppJson, AppPath, AppQuery},
     posts::{repo, validate_create_post_request, CreatePostRequest, PostResponse},
     state::AppState,
     users::{clamp_limit, decode_cursor, CursorPage, PaginationQuery},
@@ -29,7 +30,7 @@ pub fn feed_router() -> Router<AppState> {
 async fn create_post_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Json(payload): Json<CreatePostRequest>,
+    AppJson(payload): AppJson<CreatePostRequest>,
 ) -> Result<(StatusCode, Json<PostResponse>), AppError> {
     validate_create_post_request(&payload)?;
     let post = repo::create_post(&state.db, auth.user_id, &payload).await?;
@@ -38,7 +39,7 @@ async fn create_post_handler(
 
 async fn get_post_handler(
     State(state): State<AppState>,
-    Path(post_id): Path<Uuid>,
+    AppPath(post_id): AppPath<Uuid>,
 ) -> Result<Json<PostResponse>, AppError> {
     let post = repo::get_post_by_id(&state.db, post_id)
         .await?
@@ -49,7 +50,7 @@ async fn get_post_handler(
 async fn delete_post_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Path(post_id): Path<Uuid>,
+    AppPath(post_id): AppPath<Uuid>,
 ) -> Result<StatusCode, AppError> {
     repo::soft_delete_post(&state.db, post_id, auth.user_id).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -58,7 +59,7 @@ async fn delete_post_handler(
 async fn home_feed_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Query(params): Query<PaginationQuery>,
+    AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<PostResponse>>, AppError> {
     let cursor = params
         .cursor
@@ -74,7 +75,7 @@ async fn home_feed_handler(
 
 async fn explore_feed_handler(
     State(state): State<AppState>,
-    Query(params): Query<PaginationQuery>,
+    AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<PostResponse>>, AppError> {
     let cursor = params
         .cursor

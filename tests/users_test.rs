@@ -133,6 +133,30 @@ async fn update_profile_rejects_invalid_payload() {
 }
 
 #[tokio::test]
+async fn update_profile_rejects_unsafe_or_invalid_avatar_url() {
+    let state = offline_state();
+    let user_id = Uuid::new_v4();
+    let token = issue_access_token(user_id, &state.config.jwt_secret, 900).unwrap();
+    let app = fungram_api::build_router(state);
+
+    for bad_url in ["javascript:alert(1)", "not-a-url"] {
+        let req = Request::builder()
+            .method("PATCH")
+            .uri("/api/v1/users/me")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({ "avatar_url": bad_url }).to_string()))
+            .unwrap();
+
+        let resp = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body = response_json(resp).await;
+        assert_eq!(body["error"]["code"], "VALIDATION_ERROR");
+        assert!(body["error"]["details"]["avatar_url"].is_array());
+    }
+}
+
+#[tokio::test]
 async fn profile_update_and_search() {
     let Some(app) = common::spawn_test_app().await else {
         eprintln!("skipping profile_update_and_search: TEST_DATABASE_URL/DATABASE_URL unset");
@@ -276,6 +300,7 @@ async fn follow_unfollow_and_self_follow_rejected() {
     assert_eq!(reg_b.status(), StatusCode::CREATED);
     let b_body = response_json(reg_b).await;
     let b_id = b_body["user"]["id"].as_str().unwrap().to_string();
+    let b_token = b_body["access_token"].as_str().unwrap().to_string();
 
     // Self-follow rejected
     let self_follow = app
@@ -324,6 +349,30 @@ async fn follow_unfollow_and_self_follow_rejected() {
         .await
         .unwrap();
     assert_eq!(dup_follow_resp.status(), StatusCode::NO_CONTENT);
+
+    // Verify User B received exactly 1 "follow" notification
+    let notif_resp = app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/v1/notifications?limit=20")
+                .header(header::AUTHORIZATION, format!("Bearer {b_token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(notif_resp.status(), StatusCode::OK);
+    let notif_page = response_json(notif_resp).await;
+    let notif_items = notif_page["items"].as_array().unwrap();
+    let follow_notifs: Vec<&Value> = notif_items
+        .iter()
+        .filter(|n| n["kind"] == "follow" && n["actor_id"] == a_id)
+        .collect();
+    assert_eq!(follow_notifs.len(), 1);
+    assert!(follow_notifs[0]["target_id"].is_null());
 
     // Verify User B follower count == 1
     let b_profile_resp = app

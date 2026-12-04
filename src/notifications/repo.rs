@@ -50,26 +50,22 @@ pub async fn create_and_publish(
     let channel = user_events_channel(recipient_id);
     let event = build_notification_event(notification.clone());
     match serde_json::to_string(&event) {
-        Ok(payload) => match state.redis.get_multiplexed_async_connection().await {
-            Ok(mut conn) => {
-                if let Err(err) =
-                    redis::AsyncCommands::publish::<_, _, ()>(&mut conn, &channel, payload).await
-                {
-                    tracing::warn!(
-                        channel = %channel,
-                        error = %err,
-                        "failed to publish notification event to redis"
-                    );
-                }
-            }
-            Err(err) => {
+        Ok(payload) => {
+            let publish_channel = channel.clone();
+            if let Err(err) = state
+                .with_redis(|mut conn| async move {
+                    redis::AsyncCommands::publish::<_, _, ()>(&mut conn, &publish_channel, payload)
+                        .await
+                })
+                .await
+            {
                 tracing::warn!(
                     channel = %channel,
                     error = %err,
-                    "failed to connect to redis for notification publish"
+                    "failed to publish notification event to redis"
                 );
             }
-        },
+        }
         Err(err) => {
             tracing::warn!(
                 channel = %channel,

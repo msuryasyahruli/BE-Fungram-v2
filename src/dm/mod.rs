@@ -76,9 +76,9 @@ pub fn validate_message_content(
     }
 
     if let Some(ref url) = cleaned_media {
-        if url.len() > MAX_MEDIA_URL_LEN {
+        if let Err(msg) = crate::validation::validate_http_url(url) {
             return Err(AppError::Validation(json!({
-                "media_url": [format!("media_url must be at most {MAX_MEDIA_URL_LEN} characters")]
+                "media_url": [msg]
             })));
         }
     }

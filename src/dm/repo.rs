@@ -432,7 +432,7 @@ pub async fn create_message(
     let recipients = get_other_participants(&state.db, conversation_id, sender_id).await?;
     let event = WsServerEvent::DmMessage(message.clone());
     for recipient_id in recipients {
-        pubsub::publish_user_event(&state.redis, recipient_id, &event).await;
+        pubsub::publish_user_event(state, recipient_id, &event).await;
     }
 
     Ok(message)
@@ -465,7 +465,7 @@ pub async fn mark_conversation_read(
         read_at,
     });
     for recipient_id in recipients {
-        pubsub::publish_user_event(&state.redis, recipient_id, &event).await;
+        pubsub::publish_user_event(state, recipient_id, &event).await;
     }
 
     Ok(read_at)

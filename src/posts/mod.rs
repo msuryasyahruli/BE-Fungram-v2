@@ -68,11 +68,8 @@ pub fn validate_create_post_request(req: &CreatePostRequest) -> Result<(), AppEr
         );
     } else {
         for (idx, item) in req.media.iter().enumerate() {
-            if item.media_url.trim().is_empty() || item.media_url.len() > 2048 {
-                errors.insert(
-                    format!("media.{idx}.media_url"),
-                    json!(["must be a non-empty URL of at most 2048 characters"]),
-                );
+            if let Err(msg) = crate::validation::validate_http_url(&item.media_url) {
+                errors.insert(format!("media.{idx}.media_url"), json!([msg]));
             }
             if item.media_type.trim().is_empty() || item.media_type.len() > 100 {
                 errors.insert(

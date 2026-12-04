@@ -41,8 +41,16 @@ pub struct UpdateProfileRequest {
     pub display_name: Option<String>,
     #[validate(length(max = 500))]
     pub bio: Option<String>,
-    #[validate(url, length(max = 2048))]
+    #[validate(custom(function = "validate_avatar_url"))]
     pub avatar_url: Option<String>,
+}
+
+fn validate_avatar_url(url: &str) -> Result<(), validator::ValidationError> {
+    crate::validation::validate_http_url(url).map_err(|msg| {
+        let mut err = validator::ValidationError::new("http_url");
+        err.message = Some(msg.into());
+        err
+    })
 }
 
 #[derive(Debug, Serialize, Deserialize)]

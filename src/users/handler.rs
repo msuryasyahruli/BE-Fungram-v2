@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, Query, State},
+    extract::State,
     http::StatusCode,
     routing::{get, post},
     Json, Router,
@@ -11,6 +11,7 @@ use validator::Validate;
 use crate::{
     auth::jwt::AuthUser,
     error::AppError,
+    extract::{AppJson, AppPath, AppQuery},
     state::AppState,
     users::{
         clamp_limit, decode_cursor, repo, CursorPage, PaginationQuery, SearchQuery,
@@ -41,7 +42,7 @@ async fn get_me_handler(
 async fn update_me_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Json(payload): Json<UpdateProfileRequest>,
+    AppJson(payload): AppJson<UpdateProfileRequest>,
 ) -> Result<Json<UserProfile>, AppError> {
     payload.validate().map_err(|errors| {
         let details = serde_json::to_value(errors).unwrap_or_else(|_| json!({}));
@@ -57,7 +58,7 @@ async fn update_me_handler(
 
 async fn search_users_handler(
     State(state): State<AppState>,
-    Query(params): Query<SearchQuery>,
+    AppQuery(params): AppQuery<SearchQuery>,
 ) -> Result<Json<CursorPage<UserSummary>>, AppError> {
     let cursor = params
         .cursor
@@ -74,7 +75,7 @@ async fn search_users_handler(
 
 async fn get_by_username_handler(
     State(state): State<AppState>,
-    Path(username): Path<String>,
+    AppPath(username): AppPath<String>,
 ) -> Result<Json<UserProfile>, AppError> {
     let profile = repo::get_profile_by_username(&state.db, &username)
         .await?
@@ -85,7 +86,7 @@ async fn get_by_username_handler(
 async fn follow_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Path(target_id): Path<Uuid>,
+    AppPath(target_id): AppPath<Uuid>,
 ) -> Result<StatusCode, AppError> {
     if auth.user_id == target_id {
         return Err(AppError::Validation(json!({
@@ -93,14 +94,24 @@ async fn follow_handler(
         })));
     }
 
-    repo::follow_user(&state.db, auth.user_id, target_id).await?;
+    let newly_followed = repo::follow_user(&state.db, auth.user_id, target_id).await?;
+    if newly_followed {
+        crate::notifications::repo::create_and_publish(
+            &state,
+            target_id,
+            auth.user_id,
+            "follow",
+            None,
+        )
+        .await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 
 async fn unfollow_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Path(target_id): Path<Uuid>,
+    AppPath(target_id): AppPath<Uuid>,
 ) -> Result<StatusCode, AppError> {
     repo::unfollow_user(&state.db, auth.user_id, target_id).await?;
     Ok(StatusCode::NO_CONTENT)
@@ -108,8 +119,8 @@ async fn unfollow_handler(
 
 async fn list_followers_handler(
     State(state): State<AppState>,
-    Path(user_id): Path<Uuid>,
-    Query(params): Query<PaginationQuery>,
+    AppPath(user_id): AppPath<Uuid>,
+    AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<UserSummary>>, AppError> {
     let cursor = params
         .cursor
@@ -125,8 +136,8 @@ async fn list_followers_handler(
 
 async fn list_following_handler(
     State(state): State<AppState>,
-    Path(user_id): Path<Uuid>,
-    Query(params): Query<PaginationQuery>,
+    AppPath(user_id): AppPath<Uuid>,
+    AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<UserSummary>>, AppError> {
     let cursor = params
         .cursor

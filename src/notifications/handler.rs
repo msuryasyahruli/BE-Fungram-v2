@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Query, State},
+    extract::State,
     http::StatusCode,
     routing::{get, patch},
     Json, Router,
@@ -8,6 +8,7 @@ use axum::{
 use crate::{
     auth::jwt::AuthUser,
     error::AppError,
+    extract::{AppJson, AppQuery},
     notifications::{repo, MarkNotificationsReadRequest, NotificationResponse},
     state::AppState,
     users::{clamp_limit, decode_cursor, CursorPage, PaginationQuery},
@@ -22,7 +23,7 @@ pub fn router() -> Router<AppState> {
 async fn list_notifications_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Query(params): Query<PaginationQuery>,
+    AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<NotificationResponse>>, AppError> {
     let cursor = params
         .cursor
@@ -39,7 +40,7 @@ async fn list_notifications_handler(
 async fn mark_notifications_read_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Json(payload): Json<MarkNotificationsReadRequest>,
+    AppJson(payload): AppJson<MarkNotificationsReadRequest>,
 ) -> Result<StatusCode, AppError> {
     repo::mark_notifications_read(&state.db, auth.user_id, payload.ids.as_deref()).await?;
     Ok(StatusCode::NO_CONTENT)

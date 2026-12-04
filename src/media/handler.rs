@@ -3,6 +3,7 @@ use axum::{extract::State, routing::post, Json, Router};
 use crate::{
     auth::jwt::AuthUser,
     error::AppError,
+    extract::AppJson,
     media::{s3, validate_presign_request, PresignRequest, PresignResponse},
     state::AppState,
 };
@@ -14,7 +15,7 @@ pub fn router() -> Router<AppState> {
 async fn presign_handler(
     auth: AuthUser,
     State(state): State<AppState>,
-    Json(payload): Json<PresignRequest>,
+    AppJson(payload): AppJson<PresignRequest>,
 ) -> Result<Json<PresignResponse>, AppError> {
     let ext = validate_presign_request(&payload)?;
     let response = s3::create_presigned_upload(
