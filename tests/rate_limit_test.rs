@@ -10,6 +10,7 @@ use http_body_util::BodyExt;
 use serde_json::Value;
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
+use uuid::Uuid;
 
 use fungram_api::{build_router, state::AppState};
 
@@ -37,13 +38,14 @@ async fn response_json(response: axum::response::Response) -> Value {
 async fn auth_login_returns_429_after_limit_exceeded() {
     let state = offline_state_with_rate_limit(3, 60);
     let app = build_router(state);
+    let client_ip = format!("test-ip-{}", Uuid::new_v4());
 
     for i in 0..3 {
         let req = Request::builder()
             .method("POST")
             .uri("/api/v1/auth/login")
             .header(header::CONTENT_TYPE, "application/json")
-            .header("x-forwarded-for", "203.0.113.10")
+            .header("x-forwarded-for", &client_ip)
             .body(Body::from("{}"))
             .unwrap();
 
@@ -60,7 +62,7 @@ async fn auth_login_returns_429_after_limit_exceeded() {
         .method("POST")
         .uri("/api/v1/auth/login")
         .header(header::CONTENT_TYPE, "application/json")
-        .header("x-forwarded-for", "203.0.113.10")
+        .header("x-forwarded-for", &client_ip)
         .body(Body::from("{}"))
         .unwrap();
 
@@ -87,13 +89,14 @@ async fn auth_login_returns_429_after_limit_exceeded() {
 async fn media_presign_returns_429_after_limit_exceeded() {
     let state = offline_state_with_rate_limit(2, 60);
     let app = build_router(state);
+    let client_ip = format!("test-ip-{}", Uuid::new_v4());
 
     for i in 0..2 {
         let req = Request::builder()
             .method("POST")
             .uri("/api/v1/media/presign")
             .header(header::CONTENT_TYPE, "application/json")
-            .header("x-forwarded-for", "203.0.113.20")
+            .header("x-forwarded-for", &client_ip)
             .body(Body::from("{}"))
             .unwrap();
 
@@ -110,7 +113,7 @@ async fn media_presign_returns_429_after_limit_exceeded() {
         .method("POST")
         .uri("/api/v1/media/presign")
         .header(header::CONTENT_TYPE, "application/json")
-        .header("x-forwarded-for", "203.0.113.20")
+        .header("x-forwarded-for", &client_ip)
         .body(Body::from("{}"))
         .unwrap();
 
@@ -127,12 +130,13 @@ async fn media_presign_returns_429_after_limit_exceeded() {
 async fn health_endpoint_is_not_rate_limited() {
     let state = offline_state_with_rate_limit(2, 60);
     let app = build_router(state);
+    let client_ip = format!("test-ip-{}", Uuid::new_v4());
 
     for _ in 0..4 {
         let req = Request::builder()
             .method("GET")
             .uri("/health")
-            .header("x-forwarded-for", "203.0.113.30")
+            .header("x-forwarded-for", &client_ip)
             .body(Body::empty())
             .unwrap();
 
