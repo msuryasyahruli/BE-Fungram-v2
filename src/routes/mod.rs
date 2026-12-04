@@ -17,4 +17,6 @@ pub fn api_v1_router() -> Router<AppState> {
         .nest("/comments", crate::interactions::handler::comments_router())
         .nest("/notifications", crate::notifications::handler::router())
         .nest("/feed", crate::posts::handler::feed_router())
+        .nest("/conversations", crate::dm::handler::router())
+        .nest("/ws", crate::ws::handler::router())
 }
