@@ -191,7 +191,14 @@ async fn handle_client_text(
             {
                 Ok(message) => {
                     if let Ok(payload) = serde_json::to_string(&WsServerEvent::DmMessage(message)) {
-                        let _ = tx.send(payload).await;
+                        if let Err(err) = tx.try_send(payload) {
+                            tracing::warn!(
+                                user_id = %user_id,
+                                conversation_id = %conversation_id,
+                                error = %err,
+                                "dropping ws dm.message echo because outbound queue is full or closed"
+                            );
+                        }
                     }
                 }
                 Err(err) => {

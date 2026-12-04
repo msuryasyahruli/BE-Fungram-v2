@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -74,13 +76,30 @@ pub async fn get_other_participants(
     Ok(ids)
 }
 
-async fn hydrate_conversation(
+#[derive(Debug, sqlx::FromRow)]
+struct ParticipantRow {
+    conversation_id: Uuid,
+    user_id: Uuid,
+    username: String,
+    display_name: String,
+    avatar_url: Option<String>,
+    last_read_at: Option<DateTime<Utc>>,
+}
+
+async fn hydrate_conversations(
     pool: &PgPool,
-    row: ConversationRow,
-) -> Result<ConversationResponse, AppError> {
-    let participants = sqlx::query_as::<_, ParticipantSummary>(
+    rows: Vec<ConversationRow>,
+) -> Result<Vec<ConversationResponse>, AppError> {
+    if rows.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let conv_ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+
+    let participant_rows = sqlx::query_as::<_, ParticipantRow>(
         r#"
         SELECT
+            cp.conversation_id,
             cp.user_id,
             u.username,
             u.display_name,
@@ -88,34 +107,67 @@ async fn hydrate_conversation(
             cp.last_read_at
         FROM conversation_participants cp
         JOIN users u ON u.id = cp.user_id
-        WHERE cp.conversation_id = $1
-        ORDER BY cp.user_id ASC
+        WHERE cp.conversation_id = ANY($1)
+        ORDER BY cp.conversation_id ASC, cp.user_id ASC
         "#,
     )
-    .bind(row.id)
+    .bind(&conv_ids)
     .fetch_all(pool)
     .await?;
 
-    let last_message = sqlx::query_as::<_, MessageResponse>(
+    let mut participants_by_conv: HashMap<Uuid, Vec<ParticipantSummary>> =
+        HashMap::with_capacity(conv_ids.len());
+    for row in participant_rows {
+        participants_by_conv
+            .entry(row.conversation_id)
+            .or_default()
+            .push(ParticipantSummary {
+                user_id: row.user_id,
+                username: row.username,
+                display_name: row.display_name,
+                avatar_url: row.avatar_url,
+                last_read_at: row.last_read_at,
+            });
+    }
+
+    let last_messages = sqlx::query_as::<_, MessageResponse>(
         r#"
-        SELECT id, conversation_id, sender_id, body, media_url, created_at
+        SELECT DISTINCT ON (conversation_id)
+            id, conversation_id, sender_id, body, media_url, created_at
         FROM messages
-        WHERE conversation_id = $1 AND deleted_at IS NULL
-        ORDER BY created_at DESC, id DESC
-        LIMIT 1
+        WHERE conversation_id = ANY($1) AND deleted_at IS NULL
+        ORDER BY conversation_id, created_at DESC, id DESC
         "#,
     )
-    .bind(row.id)
-    .fetch_optional(pool)
+    .bind(&conv_ids)
+    .fetch_all(pool)
     .await?;
 
-    Ok(ConversationResponse {
-        id: row.id,
-        participants,
-        last_message,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
-    })
+    let mut last_message_by_conv: HashMap<Uuid, MessageResponse> = last_messages
+        .into_iter()
+        .map(|msg| (msg.conversation_id, msg))
+        .collect();
+
+    let items = rows
+        .into_iter()
+        .map(|row| ConversationResponse {
+            id: row.id,
+            participants: participants_by_conv.remove(&row.id).unwrap_or_default(),
+            last_message: last_message_by_conv.remove(&row.id),
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        })
+        .collect();
+
+    Ok(items)
+}
+
+async fn hydrate_conversation(
+    pool: &PgPool,
+    row: ConversationRow,
+) -> Result<ConversationResponse, AppError> {
+    let mut items = hydrate_conversations(pool, vec![row]).await?;
+    items.pop().ok_or(AppError::NotFound)
 }
 
 pub async fn find_or_create_conversation(
@@ -264,10 +316,7 @@ pub async fn list_conversations(
         None
     };
 
-    let mut items = Vec::with_capacity(rows.len());
-    for row in rows {
-        items.push(hydrate_conversation(pool, row).await?);
-    }
+    let items = hydrate_conversations(pool, rows).await?;
 
     Ok(CursorPage { items, next_cursor })
 }
