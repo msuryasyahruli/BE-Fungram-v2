@@ -16,7 +16,8 @@ use fungram_api::{
     auth::jwt::issue_access_token,
     error::AppError,
     state::AppState,
-    users::{decode_cursor, encode_cursor, escape_like_pattern},
+    users::{decode_cursor, encode_cursor, escape_like_pattern, UpdateProfileRequest},
+    validation::validate_request,
 };
 
 fn offline_state() -> AppState {
@@ -154,6 +155,49 @@ async fn update_profile_rejects_unsafe_or_invalid_avatar_url() {
         assert_eq!(body["error"]["code"], "VALIDATION_ERROR");
         assert!(body["error"]["details"]["avatar_url"].is_array());
     }
+}
+
+#[test]
+fn update_profile_request_distinguishes_omitted_vs_null_avatar_url() {
+    let omitted: UpdateProfileRequest = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(omitted.avatar_url, None);
+    assert!(validate_request(&omitted).is_ok());
+
+    let cleared: UpdateProfileRequest = serde_json::from_value(json!({ "avatar_url": null })).unwrap();
+    assert_eq!(cleared.avatar_url, Some(None));
+    assert!(validate_request(&cleared).is_ok());
+
+    let set_url: UpdateProfileRequest = serde_json::from_value(json!({
+        "avatar_url": "https://cdn.example.com/avatar.png"
+    }))
+    .unwrap();
+    assert_eq!(
+        set_url.avatar_url,
+        Some(Some("https://cdn.example.com/avatar.png".to_string()))
+    );
+    assert!(validate_request(&set_url).is_ok());
+}
+
+#[tokio::test]
+async fn cors_preflight_returns_allow_origin_and_methods() {
+    let app = fungram_api::build_router(offline_state());
+
+    let req = Request::builder()
+        .method("OPTIONS")
+        .uri("/api/v2/users/me")
+        .header(header::ORIGIN, "http://localhost:3000")
+        .header(header::ACCESS_CONTROL_REQUEST_METHOD, "PATCH")
+        .body(Body::empty())
+        .unwrap();
+
+    let resp = app.oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(resp
+        .headers()
+        .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN));
+    assert!(resp
+        .headers()
+        .contains_key(header::ACCESS_CONTROL_ALLOW_METHODS));
 }
 
 #[tokio::test]

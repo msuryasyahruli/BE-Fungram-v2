@@ -1,14 +1,15 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
+use futures_util::future::join_all;
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::{
     dm::{ConversationResponse, MessageResponse, ParticipantSummary},
     error::AppError,
+    pagination::{encode_cursor, paginate_rows, CursorPage},
     state::AppState,
-    users::{encode_cursor, CursorPage},
     ws::{pubsub, DmReadData, WsServerEvent},
 };
 
@@ -266,7 +267,7 @@ pub async fn list_conversations(
 ) -> Result<CursorPage<ConversationResponse>, AppError> {
     let fetch_limit = limit + 1;
 
-    let mut rows = match cursor {
+    let rows = match cursor {
         Some((cursor_ts, cursor_id)) => {
             sqlx::query_as::<_, ConversationRow>(
                 r#"
@@ -304,21 +305,13 @@ pub async fn list_conversations(
         }
     };
 
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        rows.truncate(limit as usize);
-    }
+    let page = paginate_rows(rows, limit, |last| encode_cursor(last.updated_at, last.id));
+    let items = hydrate_conversations(pool, page.items).await?;
 
-    let next_cursor = if has_more {
-        rows.last()
-            .map(|last| encode_cursor(last.updated_at, last.id))
-    } else {
-        None
-    };
-
-    let items = hydrate_conversations(pool, rows).await?;
-
-    Ok(CursorPage { items, next_cursor })
+    Ok(CursorPage {
+        items,
+        next_cursor: page.next_cursor,
+    })
 }
 
 pub async fn list_messages(
@@ -332,7 +325,7 @@ pub async fn list_messages(
 
     let fetch_limit = limit + 1;
 
-    let mut rows = match cursor {
+    let rows = match cursor {
         Some((cursor_ts, cursor_id)) => {
             sqlx::query_as::<_, MessageResponse>(
                 r#"
@@ -370,22 +363,9 @@ pub async fn list_messages(
         }
     };
 
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        rows.truncate(limit as usize);
-    }
-
-    let next_cursor = if has_more {
-        rows.last()
-            .map(|last| encode_cursor(last.created_at, last.id))
-    } else {
-        None
-    };
-
-    Ok(CursorPage {
-        items: rows,
-        next_cursor,
-    })
+    Ok(paginate_rows(rows, limit, |last| {
+        encode_cursor(last.created_at, last.id)
+    }))
 }
 
 pub async fn create_message(
@@ -431,9 +411,12 @@ pub async fn create_message(
 
     let recipients = get_other_participants(&state.db, conversation_id, sender_id).await?;
     let event = WsServerEvent::DmMessage(message.clone());
-    for recipient_id in recipients {
-        pubsub::publish_user_event(state, recipient_id, &event).await;
-    }
+    join_all(
+        recipients
+            .into_iter()
+            .map(|recipient_id| pubsub::publish_user_event(state, recipient_id, &event)),
+    )
+    .await;
 
     Ok(message)
 }
@@ -464,9 +447,12 @@ pub async fn mark_conversation_read(
         user_id,
         read_at,
     });
-    for recipient_id in recipients {
-        pubsub::publish_user_event(state, recipient_id, &event).await;
-    }
+    join_all(
+        recipients
+            .into_iter()
+            .map(|recipient_id| pubsub::publish_user_event(state, recipient_id, &event)),
+    )
+    .await;
 
     Ok(read_at)
 }

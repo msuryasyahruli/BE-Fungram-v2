@@ -4,10 +4,8 @@ use uuid::Uuid;
 
 use crate::{
     error::AppError,
-    users::{
-        encode_cursor, escape_like_pattern, CursorPage, UpdateProfileRequest, UserProfile,
-        UserSummary,
-    },
+    pagination::{encode_cursor, paginate_rows, CursorPage},
+    users::{escape_like_pattern, UpdateProfileRequest, UserProfile, UserSummary},
 };
 
 #[derive(Debug, sqlx::FromRow)]
@@ -78,7 +76,7 @@ pub async fn get_profile_by_username(
             (SELECT COUNT(*) FROM posts p WHERE p.user_id = u.id AND p.deleted_at IS NULL) AS posts_count,
             u.created_at
         FROM users u
-        WHERE u.username = $1
+        WHERE LOWER(u.username) = LOWER($1)
         "#,
     )
     .bind(username)
@@ -93,20 +91,26 @@ pub async fn update_profile(
     user_id: Uuid,
     req: &UpdateProfileRequest,
 ) -> Result<Option<UserProfile>, AppError> {
+    let (set_avatar, avatar_val) = match &req.avatar_url {
+        None => (false, None),
+        Some(inner) => (true, inner.as_deref()),
+    };
+
     let result = sqlx::query(
         r#"
         UPDATE users
         SET
             display_name = COALESCE($2, display_name),
             bio = COALESCE($3, bio),
-            avatar_url = COALESCE($4, avatar_url)
+            avatar_url = CASE WHEN $4 THEN $5 ELSE avatar_url END
         WHERE id = $1
         "#,
     )
     .bind(user_id)
     .bind(req.display_name.as_deref())
     .bind(req.bio.as_deref())
-    .bind(req.avatar_url.as_deref())
+    .bind(set_avatar)
+    .bind(avatar_val)
     .execute(pool)
     .await?;
 
@@ -134,7 +138,7 @@ pub async fn search_users(
     let pattern = format!("%{}%", escape_like_pattern(trimmed));
     let fetch_limit = limit + 1;
 
-    let mut rows = match cursor {
+    let rows = match cursor {
         Some((cursor_ts, cursor_id)) => {
             sqlx::query_as::<_, UserSummary>(
                 r#"
@@ -170,22 +174,9 @@ pub async fn search_users(
         }
     };
 
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        rows.truncate(limit as usize);
-    }
-
-    let next_cursor = if has_more {
-        rows.last()
-            .map(|last| encode_cursor(last.created_at, last.id))
-    } else {
-        None
-    };
-
-    Ok(CursorPage {
-        items: rows,
-        next_cursor,
-    })
+    Ok(paginate_rows(rows, limit, |last| {
+        encode_cursor(last.created_at, last.id)
+    }))
 }
 
 pub async fn follow_user(
@@ -248,7 +239,7 @@ pub async fn list_followers(
 ) -> Result<CursorPage<UserSummary>, AppError> {
     let fetch_limit = limit + 1;
 
-    let mut rows = match cursor {
+    let rows = match cursor {
         Some((cursor_ts, cursor_id)) => {
             sqlx::query_as::<_, FollowUserRow>(
                 r#"
@@ -300,21 +291,14 @@ pub async fn list_followers(
         }
     };
 
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        rows.truncate(limit as usize);
-    }
+    let page = paginate_rows(rows, limit, |last| {
+        encode_cursor(last.follow_created_at, last.id)
+    });
 
-    let next_cursor = if has_more {
-        rows.last()
-            .map(|last| encode_cursor(last.follow_created_at, last.id))
-    } else {
-        None
-    };
-
-    let items = rows.into_iter().map(UserSummary::from).collect();
-
-    Ok(CursorPage { items, next_cursor })
+    Ok(CursorPage {
+        items: page.items.into_iter().map(UserSummary::from).collect(),
+        next_cursor: page.next_cursor,
+    })
 }
 
 pub async fn list_following(
@@ -325,7 +309,7 @@ pub async fn list_following(
 ) -> Result<CursorPage<UserSummary>, AppError> {
     let fetch_limit = limit + 1;
 
-    let mut rows = match cursor {
+    let rows = match cursor {
         Some((cursor_ts, cursor_id)) => {
             sqlx::query_as::<_, FollowUserRow>(
                 r#"
@@ -377,19 +361,12 @@ pub async fn list_following(
         }
     };
 
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        rows.truncate(limit as usize);
-    }
+    let page = paginate_rows(rows, limit, |last| {
+        encode_cursor(last.follow_created_at, last.id)
+    });
 
-    let next_cursor = if has_more {
-        rows.last()
-            .map(|last| encode_cursor(last.follow_created_at, last.id))
-    } else {
-        None
-    };
-
-    let items = rows.into_iter().map(UserSummary::from).collect();
-
-    Ok(CursorPage { items, next_cursor })
+    Ok(CursorPage {
+        items: page.items.into_iter().map(UserSummary::from).collect(),
+        next_cursor: page.next_cursor,
+    })
 }

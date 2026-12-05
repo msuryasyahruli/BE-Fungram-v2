@@ -253,6 +253,69 @@ async fn create_post_rejects_unsafe_or_invalid_media_urls() {
 }
 
 #[tokio::test]
+async fn create_post_rejects_negative_and_duplicate_media_positions() {
+    let state = offline_state();
+    let user_id = Uuid::new_v4();
+    let token = issue_access_token(user_id, &state.config.jwt_secret, 900).unwrap();
+    let app = fungram_api::build_router(state);
+
+    // Negative position -> 422 VALIDATION_ERROR
+    let neg_req = Request::builder()
+        .method("POST")
+        .uri("/api/v2/posts")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({
+                "caption": "hello",
+                "media": [{
+                    "media_url": "https://cdn.example.com/a.jpg",
+                    "media_type": "image/jpeg",
+                    "position": -1
+                }]
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let neg_resp = app.clone().oneshot(neg_req).await.unwrap();
+    assert_eq!(neg_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let neg_body = response_json(neg_resp).await;
+    assert_eq!(neg_body["error"]["code"], "VALIDATION_ERROR");
+    assert!(neg_body["error"]["details"]["media.0.position"].is_array());
+
+    // Duplicate position -> 422 VALIDATION_ERROR
+    let dup_req = Request::builder()
+        .method("POST")
+        .uri("/api/v2/posts")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            json!({
+                "caption": "hello",
+                "media": [
+                    {
+                        "media_url": "https://cdn.example.com/a.jpg",
+                        "media_type": "image/jpeg",
+                        "position": 1
+                    },
+                    {
+                        "media_url": "https://cdn.example.com/b.jpg",
+                        "media_type": "image/jpeg",
+                        "position": 1
+                    }
+                ]
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let dup_resp = app.oneshot(dup_req).await.unwrap();
+    assert_eq!(dup_resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let dup_body = response_json(dup_resp).await;
+    assert_eq!(dup_body["error"]["code"], "VALIDATION_ERROR");
+    assert!(dup_body["error"]["details"]["media.1.position"].is_array());
+}
+
+#[tokio::test]
 async fn create_feed_and_owner_only_delete() {
     let Some(app) = common::spawn_test_app().await else {
         eprintln!(

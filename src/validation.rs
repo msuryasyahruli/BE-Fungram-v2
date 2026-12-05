@@ -1,4 +1,27 @@
+use serde::{Deserialize, Deserializer};
+use serde_json::json;
+use validator::Validate;
+
+use crate::error::AppError;
+
 pub const MAX_HTTP_URL_LEN: usize = 2048;
+
+pub fn validate_request<T: Validate>(req: &T) -> Result<(), AppError> {
+    req.validate().map_err(|errors| {
+        let details = serde_json::to_value(errors).unwrap_or_else(|_| json!({}));
+        AppError::Validation(details)
+    })
+}
+
+pub fn deserialize_double_option<'de, T, D>(
+    deserializer: D,
+) -> Result<Option<Option<T>>, D::Error>
+where
+    T: Deserialize<'de>,
+    D: Deserializer<'de>,
+{
+    Deserialize::deserialize(deserializer).map(Some)
+}
 
 pub fn validate_http_url(raw: &str) -> Result<(), &'static str> {
     if raw.is_empty()

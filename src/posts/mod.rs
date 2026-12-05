@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -67,6 +69,7 @@ pub fn validate_create_post_request(req: &CreatePostRequest) -> Result<(), AppEr
             )]),
         );
     } else {
+        let mut seen_positions = HashSet::with_capacity(req.media.len());
         for (idx, item) in req.media.iter().enumerate() {
             if let Err(msg) = crate::validation::validate_http_url(&item.media_url) {
                 errors.insert(format!("media.{idx}.media_url"), json!([msg]));
@@ -92,6 +95,18 @@ pub fn validate_create_post_request(req: &CreatePostRequest) -> Result<(), AppEr
                         json!(["must be greater than 0"]),
                     );
                 }
+            }
+            let pos = item.position.unwrap_or(idx as i32);
+            if pos < 0 {
+                errors.insert(
+                    format!("media.{idx}.position"),
+                    json!(["must be greater than or equal to 0"]),
+                );
+            } else if !seen_positions.insert(pos) {
+                errors.insert(
+                    format!("media.{idx}.position"),
+                    json!(["duplicate media position"]),
+                );
             }
         }
     }

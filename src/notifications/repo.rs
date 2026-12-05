@@ -5,8 +5,8 @@ use uuid::Uuid;
 use crate::{
     error::AppError,
     notifications::{NotificationEvent, NotificationResponse},
+    pagination::{encode_cursor, paginate_rows, CursorPage},
     state::AppState,
-    users::{encode_cursor, CursorPage},
 };
 
 pub fn user_events_channel(recipient_id: Uuid) -> String {
@@ -86,7 +86,7 @@ pub async fn list_notifications(
 ) -> Result<CursorPage<NotificationResponse>, AppError> {
     let fetch_limit = limit + 1;
 
-    let mut rows = match cursor {
+    let rows = match cursor {
         Some((cursor_ts, cursor_id)) => {
             sqlx::query_as::<_, NotificationResponse>(
                 r#"
@@ -122,22 +122,9 @@ pub async fn list_notifications(
         }
     };
 
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        rows.truncate(limit as usize);
-    }
-
-    let next_cursor = if has_more {
-        rows.last()
-            .map(|last| encode_cursor(last.created_at, last.id))
-    } else {
-        None
-    };
-
-    Ok(CursorPage {
-        items: rows,
-        next_cursor,
-    })
+    Ok(paginate_rows(rows, limit, |last| {
+        encode_cursor(last.created_at, last.id)
+    }))
 }
 
 pub async fn mark_notifications_read(

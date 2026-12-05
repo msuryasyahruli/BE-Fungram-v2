@@ -5,7 +5,7 @@ use uuid::Uuid;
 use crate::{
     error::AppError,
     interactions::CommentResponse,
-    users::{encode_cursor, CursorPage},
+    pagination::{encode_cursor, paginate_rows, CursorPage},
 };
 
 pub async fn get_active_post_owner(
@@ -97,7 +97,7 @@ pub async fn list_comments(
 ) -> Result<CursorPage<CommentResponse>, AppError> {
     let fetch_limit = limit + 1;
 
-    let mut rows = match cursor {
+    let rows = match cursor {
         Some((cursor_ts, cursor_id)) => {
             sqlx::query_as::<_, CommentResponse>(
                 r#"
@@ -135,22 +135,9 @@ pub async fn list_comments(
         }
     };
 
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        rows.truncate(limit as usize);
-    }
-
-    let next_cursor = if has_more {
-        rows.last()
-            .map(|last| encode_cursor(last.created_at, last.id))
-    } else {
-        None
-    };
-
-    Ok(CursorPage {
-        items: rows,
-        next_cursor,
-    })
+    Ok(paginate_rows(rows, limit, |last| {
+        encode_cursor(last.created_at, last.id)
+    }))
 }
 
 pub async fn soft_delete_comment(

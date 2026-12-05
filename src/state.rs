@@ -25,7 +25,6 @@ impl AppState {
         config: Arc<Config>,
     ) -> Self {
         let rate_limiter = Arc::new(RateLimiter::new(
-            redis.clone(),
             config.rate_limit_max_requests,
             config.rate_limit_window_secs,
         ));

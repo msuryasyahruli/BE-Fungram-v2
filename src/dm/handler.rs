@@ -15,8 +15,8 @@ use crate::{
     },
     error::AppError,
     extract::{AppJson, AppPath, AppQuery},
+    pagination::{CursorPage, PaginationQuery},
     state::AppState,
-    users::{clamp_limit, decode_cursor, CursorPage, PaginationQuery},
 };
 
 pub fn router() -> Router<AppState> {
@@ -37,14 +37,7 @@ async fn list_conversations_handler(
     State(state): State<AppState>,
     AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<ConversationResponse>>, AppError> {
-    let cursor = params
-        .cursor
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .map(decode_cursor)
-        .transpose()?;
-    let limit = clamp_limit(params.limit);
-
+    let (cursor, limit) = params.parse()?;
     let page = repo::list_conversations(&state.db, auth.user_id, cursor, limit).await?;
     Ok(Json(page))
 }
@@ -76,14 +69,7 @@ async fn list_messages_handler(
     AppPath(conversation_id): AppPath<Uuid>,
     AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<MessageResponse>>, AppError> {
-    let cursor = params
-        .cursor
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .map(decode_cursor)
-        .transpose()?;
-    let limit = clamp_limit(params.limit);
-
+    let (cursor, limit) = params.parse()?;
     let page = repo::list_messages(&state.db, conversation_id, auth.user_id, cursor, limit).await?;
     Ok(Json(page))
 }

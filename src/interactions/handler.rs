@@ -12,8 +12,8 @@ use crate::{
     extract::{AppJson, AppPath, AppQuery},
     interactions::{repo, validate_comment_body, CommentResponse, CreateCommentRequest},
     notifications,
+    pagination::{CursorPage, PaginationQuery},
     state::AppState,
-    users::{clamp_limit, decode_cursor, CursorPage, PaginationQuery},
 };
 
 pub fn post_interactions_router() -> Router<AppState> {
@@ -40,14 +40,17 @@ async fn like_post_handler(
 
     let newly_liked = repo::like_post(&state.db, auth.user_id, post_id).await?;
     if newly_liked {
-        notifications::repo::create_and_publish(
+        if let Err(err) = notifications::repo::create_and_publish(
             &state,
             post_owner_id,
             auth.user_id,
             "like",
             Some(post_id),
         )
-        .await?;
+        .await
+        {
+            tracing::warn!(error = %err, post_id = %post_id, "failed to create like notification");
+        }
     }
 
     Ok(StatusCode::NO_CONTENT)
@@ -67,13 +70,7 @@ async fn list_comments_handler(
     AppPath(post_id): AppPath<Uuid>,
     AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<CommentResponse>>, AppError> {
-    let cursor = params
-        .cursor
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .map(decode_cursor)
-        .transpose()?;
-    let limit = clamp_limit(params.limit);
+    let (cursor, limit) = params.parse()?;
 
     let exists = repo::get_active_post_owner(&state.db, post_id).await?;
     if exists.is_none() {
@@ -98,14 +95,17 @@ async fn create_comment_handler(
 
     let comment = repo::create_comment(&state.db, post_id, auth.user_id, &body).await?;
 
-    notifications::repo::create_and_publish(
+    if let Err(err) = notifications::repo::create_and_publish(
         &state,
         post_owner_id,
         auth.user_id,
         "comment",
         Some(post_id),
     )
-    .await?;
+    .await
+    {
+        tracing::warn!(error = %err, post_id = %post_id, "failed to create comment notification");
+    }
 
     Ok((StatusCode::CREATED, Json(comment)))
 }

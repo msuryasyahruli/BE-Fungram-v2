@@ -6,8 +6,8 @@ use uuid::Uuid;
 
 use crate::{
     error::AppError,
+    pagination::{encode_cursor, paginate_rows, CursorPage},
     posts::{CreatePostRequest, PostMediaResponse, PostResponse},
-    users::{encode_cursor, CursorPage},
 };
 
 #[derive(Debug, sqlx::FromRow)]
@@ -211,7 +211,7 @@ pub async fn get_home_feed(
 ) -> Result<CursorPage<PostResponse>, AppError> {
     let fetch_limit = limit + 1;
 
-    let mut rows = match cursor {
+    let rows = match cursor {
         Some((cursor_ts, cursor_id)) => {
             sqlx::query_as::<_, PostRow>(
                 r#"
@@ -263,21 +263,13 @@ pub async fn get_home_feed(
         }
     };
 
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        rows.truncate(limit as usize);
-    }
+    let page = paginate_rows(rows, limit, |last| encode_cursor(last.created_at, last.id));
+    let items = attach_media(pool, page.items).await?;
 
-    let next_cursor = if has_more {
-        rows.last()
-            .map(|last| encode_cursor(last.created_at, last.id))
-    } else {
-        None
-    };
-
-    let items = attach_media(pool, rows).await?;
-
-    Ok(CursorPage { items, next_cursor })
+    Ok(CursorPage {
+        items,
+        next_cursor: page.next_cursor,
+    })
 }
 
 pub async fn get_explore_feed(
@@ -287,7 +279,7 @@ pub async fn get_explore_feed(
 ) -> Result<CursorPage<PostResponse>, AppError> {
     let fetch_limit = limit + 1;
 
-    let mut rows = match cursor {
+    let rows = match cursor {
         Some((cursor_ts, cursor_id)) => {
             sqlx::query_as::<_, PostRow>(
                 r#"
@@ -321,19 +313,11 @@ pub async fn get_explore_feed(
         }
     };
 
-    let has_more = rows.len() as i64 > limit;
-    if has_more {
-        rows.truncate(limit as usize);
-    }
+    let page = paginate_rows(rows, limit, |last| encode_cursor(last.created_at, last.id));
+    let items = attach_media(pool, page.items).await?;
 
-    let next_cursor = if has_more {
-        rows.last()
-            .map(|last| encode_cursor(last.created_at, last.id))
-    } else {
-        None
-    };
-
-    let items = attach_media(pool, rows).await?;
-
-    Ok(CursorPage { items, next_cursor })
+    Ok(CursorPage {
+        items,
+        next_cursor: page.next_cursor,
+    })
 }

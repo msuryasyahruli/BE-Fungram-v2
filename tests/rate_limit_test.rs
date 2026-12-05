@@ -90,7 +90,7 @@ async fn auth_login_returns_429_after_limit_exceeded() {
         .unwrap()
         .parse::<u64>()
         .expect("Retry-After must be a valid u64");
-    assert!(retry_after >= 1 && retry_after <= 60);
+    assert!((1..=60).contains(&retry_after));
 
     let body = response_json(response).await;
     assert_eq!(body["error"]["code"], "RATE_LIMITED");

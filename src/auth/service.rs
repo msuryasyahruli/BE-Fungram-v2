@@ -1,7 +1,6 @@
 use anyhow::anyhow;
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 use validator::Validate;
@@ -13,6 +12,7 @@ use crate::{
     },
     error::AppError,
     state::AppState,
+    validation::validate_request,
 };
 
 #[derive(Debug, Deserialize, Validate)]
@@ -118,13 +118,6 @@ pub struct TokenPairResponse {
     pub refresh_token: String,
 }
 
-fn validate_request<T: Validate>(req: &T) -> Result<(), AppError> {
-    req.validate().map_err(|errors| {
-        let details = serde_json::to_value(errors).unwrap_or_else(|_| json!({}));
-        AppError::Validation(details)
-    })
-}
-
 fn generate_refresh_token() -> String {
     format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple())
 }
@@ -144,7 +137,7 @@ fn map_db_error(err: sqlx::Error) -> AppError {
 }
 
 pub async fn register(state: &AppState, mut req: RegisterRequest) -> Result<AuthResponse, AppError> {
-    req.username = req.username.trim().to_string();
+    req.username = req.username.trim().to_ascii_lowercase();
     req.email = req.email.trim().to_lowercase();
     req.display_name = req.display_name.map(|name| name.trim().to_string());
     validate_request(&req)?;
@@ -220,7 +213,7 @@ pub async fn login(state: &AppState, mut req: LoginRequest) -> Result<AuthRespon
         r#"
         SELECT id, username, email, password_hash, display_name, bio, avatar_url, created_at
         FROM users
-        WHERE LOWER(email) = LOWER($1) OR username = $1
+        WHERE LOWER(email) = LOWER($1) OR LOWER(username) = LOWER($1)
         "#,
     )
     .bind(identifier)

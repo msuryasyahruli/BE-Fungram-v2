@@ -10,9 +10,9 @@ use crate::{
     auth::jwt::AuthUser,
     error::AppError,
     extract::{AppJson, AppPath, AppQuery},
+    pagination::{CursorPage, PaginationQuery},
     posts::{repo, validate_create_post_request, CreatePostRequest, PostResponse},
     state::AppState,
-    users::{clamp_limit, decode_cursor, CursorPage, PaginationQuery},
 };
 
 pub fn posts_router() -> Router<AppState> {
@@ -61,14 +61,7 @@ async fn home_feed_handler(
     State(state): State<AppState>,
     AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<PostResponse>>, AppError> {
-    let cursor = params
-        .cursor
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .map(decode_cursor)
-        .transpose()?;
-    let limit = clamp_limit(params.limit);
-
+    let (cursor, limit) = params.parse()?;
     let page = repo::get_home_feed(&state.db, auth.user_id, cursor, limit).await?;
     Ok(Json(page))
 }
@@ -77,14 +70,7 @@ async fn explore_feed_handler(
     State(state): State<AppState>,
     AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<PostResponse>>, AppError> {
-    let cursor = params
-        .cursor
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .map(decode_cursor)
-        .transpose()?;
-    let limit = clamp_limit(params.limit);
-
+    let (cursor, limit) = params.parse()?;
     let page = repo::get_explore_feed(&state.db, cursor, limit).await?;
     Ok(Json(page))
 }

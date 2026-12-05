@@ -10,8 +10,8 @@ use crate::{
     error::AppError,
     extract::{AppJson, AppQuery},
     notifications::{repo, MarkNotificationsReadRequest, NotificationResponse},
+    pagination::{CursorPage, PaginationQuery},
     state::AppState,
-    users::{clamp_limit, decode_cursor, CursorPage, PaginationQuery},
 };
 
 pub fn router() -> Router<AppState> {
@@ -25,14 +25,7 @@ async fn list_notifications_handler(
     State(state): State<AppState>,
     AppQuery(params): AppQuery<PaginationQuery>,
 ) -> Result<Json<CursorPage<NotificationResponse>>, AppError> {
-    let cursor = params
-        .cursor
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .map(decode_cursor)
-        .transpose()?;
-    let limit = clamp_limit(params.limit);
-
+    let (cursor, limit) = params.parse()?;
     let page = repo::list_notifications(&state.db, auth.user_id, cursor, limit).await?;
     Ok(Json(page))
 }

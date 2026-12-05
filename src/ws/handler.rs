@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axum::{
     extract::{
@@ -77,7 +77,10 @@ pub async fn ws_handler(
 }
 
 async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
-    pubsub::set_presence(&state, user_id, PRESENCE_TTL_SECS).await;
+    let presence_state = state.clone();
+    tokio::spawn(async move {
+        pubsub::set_presence(&presence_state, user_id, PRESENCE_TTL_SECS).await;
+    });
 
     let (mut ws_sender, mut ws_receiver) = socket.split();
     let (tx, mut rx) = mpsc::channel::<String>(64);
@@ -86,7 +89,7 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
     let pubsub_tx = tx.clone();
     let channel = user_events_channel(user_id);
 
-    let pubsub_task = tokio::spawn(async move {
+    let mut pubsub_task = tokio::spawn(async move {
         let mut pubsub = match pubsub_redis.get_async_pubsub().await {
             Ok(ps) => ps,
             Err(err) => {
@@ -117,6 +120,9 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
 
     let mut presence_interval = tokio::time::interval(Duration::from_secs(PRESENCE_TTL_SECS / 2));
     presence_interval.tick().await;
+    let idle_timeout = Duration::from_secs(PRESENCE_TTL_SECS * 2);
+    let mut last_seen = Instant::now();
+    let mut pubsub_active = true;
 
     loop {
         tokio::select! {
@@ -130,31 +136,57 @@ async fn handle_socket(socket: WebSocket, state: AppState, user_id: Uuid) {
                     None => break,
                 }
             }
+            res = &mut pubsub_task, if pubsub_active => {
+                pubsub_active = false;
+                tracing::warn!(user_id = %user_id, result = ?res, "redis pubsub task ended, closing websocket");
+                let _ = ws_sender.send(Message::Close(None)).await;
+                break;
+            }
             _ = presence_interval.tick() => {
-                pubsub::set_presence(&state, user_id, PRESENCE_TTL_SECS).await;
+                if last_seen.elapsed() >= idle_timeout {
+                    tracing::debug!(user_id = %user_id, "closing idle websocket");
+                    let _ = ws_sender.send(Message::Close(None)).await;
+                    break;
+                }
+                let presence_state = state.clone();
+                tokio::spawn(async move {
+                    pubsub::set_presence(&presence_state, user_id, PRESENCE_TTL_SECS).await;
+                });
+                if ws_sender.send(Message::Ping(Default::default())).await.is_err() {
+                    break;
+                }
             }
             inbound = ws_receiver.next() => {
                 match inbound {
                     Some(Ok(Message::Text(text))) => {
+                        last_seen = Instant::now();
                         handle_client_text(&state, user_id, &text, &tx).await;
                     }
                     Some(Ok(Message::Ping(payload))) => {
+                        last_seen = Instant::now();
                         if ws_sender.send(Message::Pong(payload)).await.is_err() {
                             break;
                         }
+                    }
+                    Some(Ok(Message::Pong(_))) => {
+                        last_seen = Instant::now();
                     }
                     Some(Ok(Message::Close(_))) | None => break,
                     Some(Err(err)) => {
                         tracing::debug!(user_id = %user_id, error = %err, "websocket receive error");
                         break;
                     }
-                    Some(Ok(_)) => {}
+                    Some(Ok(_)) => {
+                        last_seen = Instant::now();
+                    }
                 }
             }
         }
     }
 
-    pubsub_task.abort();
+    if pubsub_active {
+        pubsub_task.abort();
+    }
     pubsub::clear_presence(&state, user_id).await;
 }
 
